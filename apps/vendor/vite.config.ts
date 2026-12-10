@@ -4,6 +4,17 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  server: {
+    proxy: {
+      // Same-origin API calls in dev: the live backend rejects CORS
+      // preflight from localhost, which would mask error problem bodies.
+      '/pg-api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/pg-api/, ''),
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

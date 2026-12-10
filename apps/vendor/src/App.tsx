@@ -1,54 +1,65 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ApiClient, ApiError, getVendorSession } from '@proxigaz/api';
+import type { ApiError } from '@proxigaz/api';
+import { getVendorSession } from '@proxigaz/api';
 import { useI18n } from '@proxigaz/i18n';
 import { Button } from '@proxigaz/ui';
 import logoUrl from '@proxigaz/ui/assets/proxigaz_logo_compact_transparent.png';
+import { Dashboard } from './components/Dashboard';
+import { Toaster } from './components/toaster';
+import { Skeleton } from './components/ui';
+import {
+  api,
+  clearVendorToken,
+  hasVendorToken,
+  loadVendorToken,
+  storeVendorToken,
+} from './lib/api';
+import { errorToMessage } from './lib/error';
 
-export const api = new ApiClient({
-  baseUrl: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080',
-});
-
-const SESSION_KEY = 'proxigaz.vendor.sessionToken';
-
-export function storeVendorToken(token: string): void {
-  localStorage.setItem(SESSION_KEY, token);
-  api.setToken('vendor', token);
-}
-
-export function loadVendorToken(): void {
-  const token = localStorage.getItem(SESSION_KEY);
-  if (token) api.setToken('vendor', token);
-}
+loadVendorToken();
 
 /**
- * Sprint 0 shell: token intake + identity check via GET /vendor/session.
- * Sprint 3 replaces the placeholder with open-status and offers (FE-S3-T02, FE-S3-T03).
+ * Vendor PWA shell: opaque session-token intake, identity check via
+ * GET /vendor/session, then the dashboard (open toggle + offers).
+ * Order management lands when the backend contract ships it (FE-S3-T04..T08).
  */
 export function App() {
+  return (
+    <>
+      <VendorApp />
+      <Toaster />
+    </>
+  );
+}
+
+function VendorApp() {
   const { t } = useI18n();
   const [tokenInput, setTokenInput] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const session = useQuery({
     queryKey: ['vendor-session'],
     queryFn: () => getVendorSession(api),
-    enabled: api.getToken('vendor') !== undefined,
+    enabled: hasVendorToken(),
     retry: false,
   });
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    setSubmitting(true);
     storeVendorToken(tokenInput.trim());
-    void session.refetch();
+    void session.refetch().finally(() => setSubmitting(false));
   };
 
   const signOut = () => {
-    localStorage.removeItem(SESSION_KEY);
-    api.setToken('vendor', null);
+    clearVendorToken();
+    setTokenInput('');
     void session.refetch();
   };
 
-  const hasToken = api.getToken('vendor') !== undefined;
+  const hasToken = hasVendorToken();
+  const error = session.isError ? (session.error as ApiError) : null;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -65,54 +76,39 @@ export function App() {
             onSubmit={onSubmit}
             className="w-full max-w-md rounded-[var(--pg-radius-lg)] border border-[var(--pg-anthracite)]/10 bg-[var(--pg-surface-card)] p-6 shadow-[var(--pg-shadow-2)]"
           >
-            <h2 className="text-[var(--pg-text-lg)] font-semibold">Activer ma session</h2>
-            <p className="mt-1 text-sm text-[var(--pg-ink-muted)]">
-              Collez le code d’activation remis par l’équipe ProxiGaz.
-            </p>
+            <h2 className="text-[var(--pg-text-lg)] font-semibold">{t('vendor.activateTitle')}</h2>
+            <p className="mt-1 text-sm text-[var(--pg-ink-muted)]">{t('vendor.activateHint')}</p>
             <input
               type="password"
               required
+              autoComplete="one-time-code"
               value={tokenInput}
               onChange={(event) => setTokenInput(event.target.value)}
               className="pg-input mt-4"
-              placeholder="Code d’activation"
+              placeholder={t('vendor.activatePlaceholder')}
             />
             <div className="mt-4">
-              <Button type="submit" size="lg" className="w-full">
-                Vérifier
+              <Button type="submit" size="lg" loading={submitting} className="w-full">
+                {t('vendor.verify')}
               </Button>
             </div>
           </form>
         ) : session.isPending ? (
-          <p className="text-sm text-[var(--pg-ink-muted)]">{t('common.loading')}</p>
+          <div className="w-full max-w-md space-y-3" aria-busy="true">
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-40 w-full" />
+          </div>
         ) : session.isError ? (
           <div className="w-full max-w-md rounded-[var(--pg-radius-lg)] bg-[var(--pg-danger-soft)] p-6">
-            <p className="text-sm text-[var(--pg-danger)]">
-              {session.error instanceof ApiError && session.error.status === 403
-                ? 'Ce compte vendeur est désactivé. Contactez l’équipe ProxiGaz.'
-                : t('error.network')}
-            </p>
+            <p className="text-sm text-[var(--pg-danger)]">{errorToMessage(error!, t)}</p>
             <div className="mt-4">
               <Button variant="secondary" onClick={signOut}>
-                Utiliser un autre code
+                {t('vendor.useOtherCode')}
               </Button>
             </div>
           </div>
         ) : session.data ? (
-          <div className="w-full max-w-md rounded-[var(--pg-radius-lg)] border border-[var(--pg-anthracite)]/10 bg-[var(--pg-surface-card)] p-6 shadow-[var(--pg-shadow-2)]">
-            <h2 className="text-[var(--pg-text-lg)] font-semibold">{session.data.name}</h2>
-            <p className="mt-1 text-sm text-[var(--pg-ink-muted)]">
-              {session.data.isOpenNow ? t('find.open') : 'Fermé'}
-            </p>
-            <p className="mt-4 text-sm text-[var(--pg-ink-muted)]">
-              Tableau de bord à venir (Sprint 3).
-            </p>
-            <div className="mt-4">
-              <Button variant="secondary" onClick={signOut}>
-                Déconnexion
-              </Button>
-            </div>
-          </div>
+          <Dashboard session={session.data} onSignOut={signOut} />
         ) : null}
       </main>
     </div>
