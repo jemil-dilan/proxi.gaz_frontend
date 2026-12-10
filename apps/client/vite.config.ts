@@ -38,4 +38,15 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    proxy: {
+      // Same-origin API calls in dev: the live backend rejects CORS
+      // preflight from localhost, which would mask 429/409 problem bodies.
+      '/pg-api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/pg-api/, ''),
+      },
+    },
+  },
 });
