@@ -5,6 +5,7 @@
 @import '@fontsource/poppins/600.css';
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
+@import 'leaflet/dist/leaflet.css';
 
 body {
   margin: 0;
@@ -15,6 +16,7 @@ body {
   line-height: var(--pg-leading-normal);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
 }
 
 h1,
@@ -23,4 +25,94 @@ h3 {
   font-family: var(--pg-font-brand);
   line-height: var(--pg-leading-tight);
   color: var(--pg-ink);
+}
+
+/* Native-feel platform layer: inputs never zoom the page, taps respond
+   immediately, controls never long-press-select, hover only where a mouse
+   exists. */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+button,
+[role='button'] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pg-card-hover:hover {
+    box-shadow: var(--pg-shadow-2);
+  }
+}
+
+/* Press feedback works on every input type. */
+.pg-pressable {
+  transition:
+    transform var(--pg-duration-fast) var(--pg-ease-out),
+    box-shadow var(--pg-duration-fast) var(--pg-ease-out);
+}
+.pg-pressable:active {
+  transform: scale(0.98);
+}
+
+/* Leaflet: brand-styled user marker and controls that match the palette. */
+.pg-user-marker {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--pg-green);
+  border: 3px solid var(--pg-white);
+  box-shadow: var(--pg-shadow-2);
+}
+
+.pg-user-marker-pulse {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--pg-green);
+  opacity: 0.18;
+  animation: pg-pulse 2.2s var(--pg-ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-user-marker-pulse {
+    animation: none;
+  }
+}
+
+@keyframes pg-pulse {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.28;
+  }
+  70% {
+    transform: scale(1.15);
+    opacity: 0.08;
+  }
+  100% {
+    transform: scale(1.15);
+    opacity: 0;
+  }
+}
+
+.leaflet-container {
+  font-family: var(--pg-font-ui);
+  background: var(--pg-surface-sunken);
+}
+
+.leaflet-control-attribution {
+  font-size: 10px;
 }
