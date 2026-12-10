@@ -15,15 +15,17 @@
     "@proxigaz/i18n": "*",
     "@proxigaz/ui": "*",
     "@tanstack/react-query": "^5.90.12",
+    "@tanstack/react-router": "^1.171.0",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3"
+    "react-dom": "^19.2.3",
+    "sonner": "^2.0.8"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.1.18",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.4",
     "tailwindcss": "^4.1.18",
-    "@tailwindcss/vite": "^4.1.18",
     "vite": "^7.3.4"
   }
 }
