@@ -1,0 +1,48 @@
+import type { MessageKey } from './messages.fr';
+
+export const en: Record<MessageKey, string> = {
+  'app.tagline': 'Gas near you.',
+  'app.productMessage': 'Find. Compare. Order.',
+
+  'common.retry': 'Retry',
+  'common.cancel': 'Cancel',
+  'common.save': 'Save',
+  'common.close': 'Close',
+  'common.loading': 'Loading…',
+  'common.search': 'Search',
+  'common.confirm': 'Confirm',
+  'common.back': 'Back',
+  'common.next': 'Next',
+  'common.empty': 'Nothing to show yet.',
+  'common.language': 'Language',
+
+  'error.generic': 'Something went wrong. Try again.',
+  'error.network': 'Connection unavailable. Check your network and retry.',
+  'error.rateLimited': 'Too many searches. Wait a moment and try again.',
+  'error.unauthorized': 'Your session expired. Sign in again.',
+  'error.forbidden': 'Access denied.',
+  'error.notFound': 'This item does not exist or is no longer available.',
+  'error.validation': 'Check the highlighted fields.',
+
+  'login.title': 'Administrator sign in',
+  'login.email': 'Email address',
+  'login.password': 'Password',
+  'login.submit': 'Sign in',
+  'login.wrongCredentials': 'Incorrect credentials.',
+
+  'find.title': 'Find gas',
+  'find.subtitle': 'Vendors available near you',
+  'find.useMyLocation': 'Use my location',
+  'find.enterQuarter': 'Enter a quarter',
+  'find.map': 'Map',
+  'find.list': 'List',
+  'find.open': 'Open',
+  'find.kmAway': '{distance} km',
+  'find.station': 'Station',
+  'find.withEmptyBottle': 'I have an empty bottle to exchange',
+  'find.pickup': 'I will pick it up',
+  'find.delivery': 'Delivery',
+  'find.quoteTotal': 'Total',
+  'find.quoteUnitPrice': 'Bottle',
+  'find.quoteDeliveryFee': 'Delivery',
+};
