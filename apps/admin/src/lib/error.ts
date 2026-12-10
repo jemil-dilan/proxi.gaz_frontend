@@ -8,6 +8,6 @@ export function errorToMessage(error: ApiError, t: Translator): string {
   if (error.status === 404) return t('error.notFound');
   if (error.status === 409 && error.code === 'PROXIGAZ-409-003') return t('brands.errorDuplicate');
   if (error.status === 429) return t('error.rateLimited');
-  if (error.fieldErrors.length > 0) return t('error.validation');
+  if (Array.isArray(error.fieldErrors) && error.fieldErrors.length > 0) return t('error.validation');
   return t('error.generic');
 }

@@ -89,7 +89,10 @@ export class ApiClient {
 
     const contentType = response.headers.get('Content-Type') ?? '';
     if (contentType.includes('application/json')) {
-      return (await response.json()) as TResponse;
+      const text = await response.text();
+      // 200 with an empty JSON body (e.g. void mutations) is not an error.
+      if (text.length === 0) return undefined as TResponse;
+      return JSON.parse(text) as TResponse;
     }
     return undefined as TResponse;
   }
