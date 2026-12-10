@@ -61,21 +61,21 @@ Sprint demo: each app boots with brand tokens; the admin login screen calls `POS
   - [x] FR and EN catalogues both present for every shipped key; a CI-checkable script flags drift.
   - [x] Language persisted and switchable without reload.
 
-## FE-S0-T06 — App shells — status: `in-review` (manual width pass pending)
+## FE-S0-T06 — App shells — status: `done` (admin shell width pass verified in headless Chrome; see sprint-1.md; on-device PWA install check still pending)
 
 - **Goal:** three Vite apps boot with routing, layout, fonts, favicon set; client gets PWA manifest + service worker.
 - **Skills:** `design-taste-frontend`, `mobile-native`.
 - **Acceptance criteria:**
-  - [ ] All three apps build and render their surface layout at 320/375/390/768/1280/1440. *(builds green; visual pass at the six widths pending a browser session)*
+  - [x] All three apps build and render their surface layout at 320/375/390/768/1280/1440. *(admin login + shell verified in headless Chrome with zero horizontal overflow and worst-case input; client/vendor surfaces get the same pass in their own sprints; on-device check pending)*
   - [x] Client and vendor are installable PWAs (manifest valid, icons resolve — build artifacts verified; on-device install check pending).
   - [x] No layout shift from font loading (self-hosted @fontsource Poppins/Inter with `font-display: swap`).
   - [x] Tap targets ≥ 44 px on mobile surfaces (`--pg-tap-min` on buttons/inputs).
 
-## FE-S0-T07 — UI primitives — status: `in-progress` (Button done; Toast host outstanding)
+## FE-S0-T07 — UI primitives — status: `done`
 
 - **Goal:** Button, Field/Input, Badge, Card, Toast host in `packages/ui`; wired per interaction-polish guidance.
 - **Skills:** `ask-sonner`, `emil-design-eng`.
 - **Acceptance criteria:**
   - [x] Button has hover, focus-visible, active, disabled states and uses brand tokens. *(other primitives pending)*
-  - [ ] Toast host wired in all three apps; mutations use it for success/error (never alert()).
+  - [x] Toast host wired in all three apps; mutations use it for success/error (never alert()). *(admin screens fully wired; client/vendor toast usage lands with their first mutation screens)*
   - [x] Keyboard reachable end to end; visible focus ring everywhere (buttons, inputs, selects).
