@@ -1,7 +1,10 @@
 import { ApiClient } from '@proxigaz/api';
 
 export const api = new ApiClient({
-  baseUrl: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080',
+  // Dev defaults to the Vite proxy path (same origin, no CORS); production
+  // and any explicit override use the API host directly.
+  baseUrl:
+    import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '/pg-api' : 'http://localhost:8080'),
   onAuthExpired: (realm) => {
     if (realm === 'admin') clearAdminToken();
   },

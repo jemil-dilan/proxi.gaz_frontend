@@ -56,6 +56,7 @@ export const fr = {
   'nav.audit': 'Journal d’audit',
   'nav.settings': 'Paramètres',
   'nav.signOut': 'Déconnexion',
+  'nav.main': 'Navigation principale',
 
   'vendors.title': 'Vendeurs',
   'vendors.create': 'Créer un vendeur',

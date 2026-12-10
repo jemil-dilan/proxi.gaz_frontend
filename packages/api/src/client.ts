@@ -49,7 +49,8 @@ export class ApiClient {
       body?: unknown;
     } = {},
   ): Promise<TResponse> {
-    const url = new URL(this.url(path));
+    // Relative base URLs (dev proxy) resolve against the current page origin.
+    const url = new URL(this.url(path), globalThis.location?.href);
     for (const [key, value] of Object.entries(options.query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }

@@ -51,6 +51,7 @@ export const en: Record<MessageKey, string> = {
   'nav.audit': 'Audit log',
   'nav.settings': 'Settings',
   'nav.signOut': 'Sign out',
+  'nav.main': 'Main navigation',
 
   'vendors.title': 'Vendors',
   'vendors.create': 'Create vendor',
