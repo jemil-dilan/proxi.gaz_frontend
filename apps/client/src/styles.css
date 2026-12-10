@@ -1,0 +1,26 @@
+@import 'tailwindcss';
+@import '@proxigaz/ui/tokens.css';
+@import '@fontsource/poppins/400.css';
+@import '@fontsource/poppins/500.css';
+@import '@fontsource/poppins/600.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+
+body {
+  margin: 0;
+  background: var(--pg-surface-page);
+  color: var(--pg-ink);
+  font-family: var(--pg-font-ui);
+  font-size: var(--pg-text-md);
+  line-height: var(--pg-leading-normal);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--pg-font-brand);
+  line-height: var(--pg-leading-tight);
+  color: var(--pg-ink);
+}
