@@ -31,6 +31,8 @@ export type ProblemDTO = Schemas['ProblemDTO'];
 export type MoneyDTO = Schemas['MoneyDTO'];
 export type PhoneNumberDTO = Schemas['PhoneNumberDTO'];
 export type CreationResponseDTO = Schemas['CreationResponseDTO'];
+export type CreateOrderRequestDTO = Schemas['CreateOrderRequestDTO'];
+export type OrderCreatedDTO = Schemas['OrderCreatedDTO'];
 
 export type VendorSort = NonNullable<
   operations['listVendors']['parameters']['query']

@@ -76,10 +76,6 @@ export class ApiClient {
       throw new NetworkError(cause);
     }
 
-    if (response.status === 204 || response.status === 201 && (await isEmptyBody(response))) {
-      return undefined as TResponse;
-    }
-
     if (!response.ok) {
       if (response.status === 401 && realm) {
         this.onAuthExpired?.(realm);
@@ -87,10 +83,11 @@ export class ApiClient {
       throw await this.toApiError(response);
     }
 
+    // The body is read exactly once: 204/201-empty and empty JSON bodies all
+    // mean "no payload", everything else parses as JSON.
     const contentType = response.headers.get('Content-Type') ?? '';
     if (contentType.includes('application/json')) {
       const text = await response.text();
-      // 200 with an empty JSON body (e.g. void mutations) is not an error.
       if (text.length === 0) return undefined as TResponse;
       return JSON.parse(text) as TResponse;
     }
@@ -118,9 +115,4 @@ export class ApiClient {
       retryAfterSeconds: Number.isNaN(retryAfterSeconds) ? null : retryAfterSeconds,
     });
   }
-}
-
-async function isEmptyBody(response: Response): Promise<boolean> {
-  const text = await response.text();
-  return text.length === 0;
 }

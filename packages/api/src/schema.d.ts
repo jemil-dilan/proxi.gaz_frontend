@@ -196,6 +196,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an order from a current vendor offer
+         * @description Public. Rechecks current availability and the quoted price, then atomically creates the order, its first offer, and audit events. The tracking token is returned once; only its SHA-256 hash is stored. A client may have at most two active orders.
+         */
+        post: operations["createOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/quote": {
         parameters: {
             query?: never;
@@ -731,6 +751,16 @@ export interface components {
              * @description Distance from the client, rounded to the metre
              */
             distanceMeters: number;
+            /**
+             * Format: double
+             * @description Vendor latitude, for map pins; inside the Cameroon bounding box
+             */
+            latitude?: number;
+            /**
+             * Format: double
+             * @description Vendor longitude, for map pins; inside the Cameroon bounding box
+             */
+            longitude?: number;
             deliveryFeeType?: string | null;
             deliveryFeeAmount?: components["schemas"]["MoneyDTO"];
             /**
@@ -765,6 +795,36 @@ export interface components {
             /** @description The client hands over an empty bottle (price with exchange) */
             hasEmptyBottle: boolean;
             /** @description The client collects the bottle (no delivery fee) */
+            isPickup: boolean;
+        };
+        CreateOrderRequestDTO: {
+            /** @description Cameroon phone in E.164 or supported local format; normalized before storage */
+            clientPhone: string;
+            /**
+             * Format: uuid
+             * @description Offer id from `GET /vendors/nearby` (`brands[].brandLinkId`)
+             */
+            brandLinkId: string;
+            hasEmptyBottle: boolean;
+            isPickup: boolean;
+            clientLocation?: components["schemas"]["OrderLocationDTO"];
+            /** @description Required for delivery; omitted for pickup */
+            clientLandmark?: string;
+            quotedTotal: components["schemas"]["MoneyDTO"];
+        };
+        OrderLocationDTO: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
+        OrderCreatedDTO: {
+            publicRef: string;
+            /** @description One-time secret; only its SHA-256 hash is stored */
+            trackingToken: string;
+            /** @enum {string} */
+            status: "EN_ATTENTE";
+            total: components["schemas"]["MoneyDTO"];
             isPickup: boolean;
         };
         QuoteDTO: {
@@ -831,6 +891,7 @@ export interface components {
                 /** @description The error message for this field */
                 message?: string;
             }[];
+            currentQuote?: components["schemas"]["QuoteDTO"];
         };
     };
     responses: {
@@ -1251,6 +1312,37 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    createOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrderRequestDTO"];
+            };
+        };
+        responses: {
+            /** @description Order created */
+            201: {
+                headers: {
+                    /** @description Always `no-store`: response contains a one-time tracking token */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCreatedDTO"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
         };

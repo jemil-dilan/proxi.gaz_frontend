@@ -7,9 +7,11 @@ import type {
   BrandCreateDTO,
   BrandDTO,
   CreateVendorBrandDTO,
+  CreateOrderRequestDTO,
   CreationResponseDTO,
   LoginResponseDTO,
   NearbySearchResultDTO,
+  OrderCreatedDTO,
   QuoteDTO,
   QuoteRequestDTO,
   SettingsDTO,
@@ -208,4 +210,8 @@ export function findNearbyVendors(client: ApiClient, params: FindNearbyVendorsPa
 
 export function quoteOrder(client: ApiClient, body: QuoteRequestDTO) {
   return client.request<QuoteDTO>('POST', '/orders/quote', { realm: null, body });
+}
+
+export function createOrder(client: ApiClient, body: CreateOrderRequestDTO) {
+  return client.request<OrderCreatedDTO>('POST', '/orders', { realm: null, body });
 }
