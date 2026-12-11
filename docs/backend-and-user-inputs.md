@@ -20,9 +20,7 @@ Until then, every integration claim is "wire-shape verified against mocks", not 
 
 ## 2. Blocking: order lifecycle endpoints (order tracking, vendor dashboard, handover, reviews)
 
-The contract update shipped `POST /orders` (public) — client submission is built and verified
-against contract-shaped mocks. **Still missing** from `contracts/main.yaml`, and needed in it
-(we codegen types from it):
+**Still missing** from `contracts/main.yaml` (we codegen types from it):
 
 | Endpoint (proposed)                         | Purpose                              |
 | ------------------------------------------- | ------------------------------------ |
@@ -56,7 +54,6 @@ Decisions we need alongside the endpoints:
 
 ## 5. Contract gaps / decisions (non-blocking but shape the UI)
 
-- ~~**`NearbyVendorDTO` has no lat/lng**~~ **Resolved in the contract update**: `latitude`/`longitude` shipped and map pins are built. Keep them populated in seed data.
 - **Currency**: everything is XAF with no decimals in the mocks. Confirm XAF-only for MVP so `formatMoney` stays as-is.
 - **Availability deadline**: we send `{isAvailable:true}` with no `availableUntil` (server applies end-of-day Africa/Douala). Confirm that is the intended UX, or whether vendors must be able to pick a custom deadline (would need a picker + validation rules: min/max horizon, timezone).
 - **Vendor identity fields**: `VendorSessionIdentityDTO` currently carries `vendorId`, `name?`, `isActive?`, `isOpenNow?`. If the dashboard will show more (address, rating, pending-order count badge), the DTO needs them.
