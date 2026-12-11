@@ -18,16 +18,15 @@ all frontend verification runs against network-layer mocks.
 
 Until then, every integration claim is "wire-shape verified against mocks", not live-verified.
 
-## 2. Blocking: order lifecycle endpoints (Sprint 4 — FE-S4-T01..T08)
+## 2. Blocking: order lifecycle endpoints (order tracking, vendor dashboard, handover, reviews)
 
-`contracts/main.yaml` has **no order endpoints at all**. To build submission, tracking, the
-vendor order dashboard, the fallback stepper, the 4-digit handover code and reviews, we need the
-endpoints **and** their DTOs in `main.yaml` (we codegen types from it). Minimum surface:
+The contract update shipped `POST /orders` (public) — client submission is built and verified
+against contract-shaped mocks. **Still missing** from `contracts/main.yaml`, and needed in it
+(we codegen types from it):
 
 | Endpoint (proposed)                         | Purpose                              |
 | ------------------------------------------- | ------------------------------------ |
-| `POST /orders`                              | client submits the quote             |
-| `GET /orders/{id}` (+ status poll or SSE/WS)| tracking screen                      |
+| `GET /orders/{publicRef}` w/ tracking token | tracking screen from the stored token |
 | `GET /client/orders` / `GET /vendor/orders` | history + vendor dashboard list      |
 | `POST /vendor/orders/{id}/confirm|refuse`   | vendor accepts / refuses             |
 | `POST /vendor/orders/{id}/ready`            | bottle ready for pickup/delivery     |
@@ -57,7 +56,7 @@ Decisions we need alongside the endpoints:
 
 ## 5. Contract gaps / decisions (non-blocking but shape the UI)
 
-- **`NearbyVendorDTO` has no lat/lng** — vendor map pins are impossible without them. Either add `latitude`/`longitude` to the DTO or give us a separate `GET /vendors/{id}/location`; until then the map shows an honest "no pins" note.
+- ~~**`NearbyVendorDTO` has no lat/lng**~~ **Resolved in the contract update**: `latitude`/`longitude` shipped and map pins are built. Keep them populated in seed data.
 - **Currency**: everything is XAF with no decimals in the mocks. Confirm XAF-only for MVP so `formatMoney` stays as-is.
 - **Availability deadline**: we send `{isAvailable:true}` with no `availableUntil` (server applies end-of-day Africa/Douala). Confirm that is the intended UX, or whether vendors must be able to pick a custom deadline (would need a picker + validation rules: min/max horizon, timezone).
 - **Vendor identity fields**: `VendorSessionIdentityDTO` currently carries `vendorId`, `name?`, `isActive?`, `isOpenNow?`. If the dashboard will show more (address, rating, pending-order count badge), the DTO needs them.
