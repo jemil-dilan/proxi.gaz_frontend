@@ -87,6 +87,16 @@ button,
   animation: pg-pulse 2.2s var(--pg-ease-out) infinite;
 }
 
+.pg-vendor-pin {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px 999px 999px 0;
+  background: var(--pg-anthracite);
+  border: 2px solid var(--pg-white);
+  box-shadow: var(--pg-shadow-1);
+  transform: rotate(-45deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pg-user-marker-pulse {
     animation: none;

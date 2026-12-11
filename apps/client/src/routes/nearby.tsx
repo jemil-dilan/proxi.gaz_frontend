@@ -50,6 +50,14 @@ export function NearbyScreen() {
   }, [nearby.data]);
 
   const radius = nearby.data?.radiusMeters;
+  // The contract makes vendor coordinates optional; only pinned vendors have them.
+  const vendorPins = useMemo(
+    () =>
+      (nearby.data?.vendors ?? [])
+        .filter((v) => typeof v.latitude === 'number' && typeof v.longitude === 'number')
+        .map((v) => ({ vendorId: v.vendorId, name: v.name, lat: v.latitude!, lng: v.longitude! })),
+    [nearby.data],
+  );
   const showGate = !position || state.phase === 'locating' || state.phase === 'denied' || state.phase === 'error';
   const selectedOffer = (() => {
     if (!selected) return null;
@@ -185,10 +193,13 @@ export function NearbyScreen() {
                 <MapView
                   position={position!}
                   radiusMeters={nearby.data.radiusMeters}
+                  vendors={vendorPins}
                   className="h-[45dvh] min-h-[280px] w-full shrink-0"
                 />
                 <div className="px-4 py-3">
-                  <p className="mb-3 text-xs text-[var(--pg-ink-muted)]">{t('find.mapNoPins')}</p>
+                  {vendorPins.length === 0 ? (
+                    <p className="mb-3 text-xs text-[var(--pg-ink-muted)]">{t('find.mapNoPins')}</p>
+                  ) : null}
                   <ResultsMeta
                     count={nearby.data.vendors.length}
                     radius={nearby.data.radiusMeters}
@@ -239,6 +250,7 @@ export function NearbyScreen() {
           brandLinkId={selectedOffer.offer.brandLinkId}
           brandName={selectedOffer.offer.brandName}
           sizeKg={selectedOffer.offer.sizeKg}
+          clientLocation={position ? { lat: position.lat, lng: position.lng } : null}
           onClose={() => setSelected(null)}
         />
       ) : null}
