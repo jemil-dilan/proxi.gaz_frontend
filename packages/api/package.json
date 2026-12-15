@@ -1,0 +1,11 @@
+{
+  "name": "@proxigaz/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../../contracts/main.yaml -o src/schema.d.ts"
+  }
+}

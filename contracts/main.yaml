@@ -1,0 +1,2354 @@
+---
+openapi: "3.0.3"
+info:
+  title: "PROXIGAZ"
+  description: "REST API endpoints for PROXIGAZ"
+  version: "0.1.0-dev"
+  contact:
+    name: "ProxiGaz backend maintainers"
+    url: "https://github.com/jemil-dilan/proxi.gaz"
+servers:
+  - url: "https://api.proxigaz.cm"
+    description: Production
+  - url: "http://localhost:8080"
+    description: Local development
+tags:
+  - name: "Demo"
+    description: "Demo operations"
+  - name: "User"
+    description: "User identity and account operations"
+  - name: "Vendor"
+    description: "Vendor profile and onboarding operations"
+  - name: "Audit"
+    description: "Admin audit trail"
+  - name: "Brand"
+    description: "Gas brand reference catalogue"
+  - name: "VendorBrand"
+    description: "Brands, bottle sizes and prices a vendor sells"
+  - name: "Order"
+    description: "Client order placement and lifecycle"
+paths:
+  /admin/vendors:
+    get:
+      tags:
+        - "Vendor"
+      summary: "List and filter vendors"
+      description: "Returns a 0-based page of vendors. `isActive` filters by activation status, `name` is a case-insensitive contains match, and `sort` defaults to `name,asc`."
+      operationId: "listVendors"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 0
+            default: 0
+        - name: "size"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: "isActive"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        - name: "name"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+            maxLength: 255
+            description: "Case-insensitive contains filter on vendor name"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "name,asc"
+              - "name,desc"
+              - "createdAt,asc"
+              - "createdAt,desc"
+            default: "name,asc"
+          description: "Sort field and direction. Default is name,asc."
+      responses:
+        "200":
+          description: "Page of vendors matching the filters"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPaginationDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags:
+        - "Vendor"
+      summary: "Create a vendor"
+      description: "Creates the owning user, the vendor and its first session in one transaction. The raw `sessionToken` is returned only in this response; only its hash is stored."
+      operationId: "createVendor"
+      security:
+        - adminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorWriteDTO"
+      responses:
+        "201":
+          description: "Vendor created"
+          headers:
+            Location:
+              description: "URL of the created vendor resource"
+              schema:
+                type: "string"
+                format: "uri"
+            Cache-Control:
+              description: "no-store"
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorOnboardingResponseDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/vendors/{vendorId}:
+    get:
+      tags:
+        - "Vendor"
+      summary: "Get vendor details"
+      description: "Returns one vendor with its active-session metadata."
+      operationId: "getVendor"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "vendorId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Vendor details"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    put:
+      tags:
+        - "Vendor"
+      summary: "Replace vendor details"
+      description: "Replaces the vendor profile (full replacement), including the owning user's contact email; omitting `email` clears it. Activation changes only through `PUT /admin/vendors/{vendorId}/status`."
+      operationId: "updateVendor"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "vendorId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorWriteDTO"
+      responses:
+        "204":
+          description: "Vendor updated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/vendors/{vendorId}/status:
+    put:
+      tags:
+        - "Vendor"
+      summary: "Set vendor activation status"
+      description: "Activates or deactivates a vendor. An inactive vendor's session is rejected with `PROXIGAZ-403-002`."
+      operationId: "setVendorStatus"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "vendorId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorStatusUpdateDTO"
+      responses:
+        "204":
+          description: "Vendor activation status updated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/vendors/{vendorId}/session:
+    post:
+      tags:
+        - "Vendor"
+      summary: "Rotate the vendor session token"
+      description: "Issues a new vendor session token and invalidates the previous one immediately. The raw token is returned only in this response."
+      operationId: "rotateVendorSession"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "vendorId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "201":
+          description: "New vendor bearer token; returned once"
+          headers:
+            Cache-Control:
+              description: "no-store"
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorSessionTokenDTO"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - "Vendor"
+      summary: "Revoke the vendor session token"
+      description: "Revokes the vendor's active session; no token works until a new one is issued."
+      operationId: "revokeVendorSession"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "vendorId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "Vendor session revoked"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /vendor/session:
+    get:
+      tags:
+        - "Vendor"
+      summary: "Return the authenticated vendor identity"
+      description: "Validates the vendor bearer session and returns the vendor identity. A valid token for an inactive vendor returns 403 `PROXIGAZ-403-002`."
+      operationId: "getVendorSession"
+      security:
+        - vendorSessionAuth: []
+      responses:
+        "200":
+          description: "Vendor session is valid"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorSessionIdentityDTO"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /vendor/brands:
+    get:
+      tags:
+        - "Vendor"
+      summary: "List my brand offers"
+      description: "Returns the authenticated vendor's current offers (removed ones excluded), sorted by brand name (case-insensitive) then bottle size. The vendor comes from the session, never from the request."
+      operationId: "listOwnVendorBrands"
+      security:
+        - vendorSessionAuth: []
+      responses:
+        "200":
+          description: "My brand offers"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/VendorBrandDTO"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /vendor/brands/{vendorBrandId}/availability:
+    put:
+      tags:
+        - "Vendor"
+      summary: "Switch one of my offers on or off"
+      description: "Sets whether an offer is sellable and until when. Switching on without `availableUntil` keeps the offer on until the end of the current day in Africa/Douala (next local midnight, i.e. 23:00 UTC). Brand, size and prices cannot be changed here. An offer of another vendor, or a removed one, is not found (`PROXIGAZ-404-003`). Every call is recorded in the vendor activity log."
+      operationId: "setOwnVendorBrandAvailability"
+      security:
+        - vendorSessionAuth: []
+      parameters:
+        - name: "vendorBrandId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorBrandAvailabilityDTO"
+      responses:
+        "204":
+          description: "Successful operation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /vendor/open-status:
+    put:
+      tags:
+        - "Vendor"
+      summary: "Open or close my shop"
+      description: "One toggle for the whole shop (ADR 0012): a closed vendor sells nothing, whatever its offers say. Every call is recorded in the vendor activity log."
+      operationId: "setVendorOpenStatus"
+      security:
+        - vendorSessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorOpenStatusDTO"
+      responses:
+        "204":
+          description: "Successful operation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /vendors/nearby:
+    get:
+      tags:
+        - "Vendor"
+      summary: "Find open vendors with gas near me"
+      description: "Public. Returns at most 30 active, open vendors within the radius that have at least one offer sellable now and matching the filters, nearest first (ties by vendor id), each with its matching offers. Coordinates must be inside Cameroon. Without `radiusM` the configured default applies; a larger radius than the configured maximum is capped; the radius used is returned. Never contains vendor phone numbers. Rate limited per client IP."
+      operationId: "findNearbyVendors"
+      security: []
+      parameters:
+        - name: "lat"
+          in: "query"
+          required: true
+          schema:
+            type: "number"
+            format: "double"
+            minimum: 1.6
+            maximum: 13.1
+          description: "Client latitude, inside the Cameroon bounding box"
+        - name: "lng"
+          in: "query"
+          required: true
+          schema:
+            type: "number"
+            format: "double"
+            minimum: 8.4
+            maximum: 16.2
+          description: "Client longitude, inside the Cameroon bounding box"
+        - name: "brand"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+            maxLength: 64
+          description: "Brand name, matched regardless of case and spacing. An unknown or inactive brand gives an empty result."
+        - name: "sizeKg"
+          in: "query"
+          required: false
+          schema:
+            type: "number"
+            exclusiveMinimum: true
+            minimum: 0
+            maximum: 50
+          description: "Bottle size in kg"
+        - name: "radiusM"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            format: "int32"
+            minimum: 1
+          description: "Search radius in metres; capped at the configured maximum"
+      responses:
+        "200":
+          description: "Nearby vendors"
+          headers:
+            Cache-Control:
+              description: "Always `no-store`: availability changes minute to minute"
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NearbySearchResultDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /orders:
+    post:
+      tags:
+        - "Order"
+      summary: "Create an order from a current vendor offer"
+      description: "Public. Rechecks current availability and the quoted price, then atomically creates the order, its first offer, and audit events. The tracking token is returned once; only its SHA-256 hash is stored. A client may have at most two active orders."
+      operationId: "createOrder"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequestDTO"
+      responses:
+        "201":
+          description: "Order created"
+          headers:
+            Cache-Control:
+              description: "Always `no-store`: response contains a one-time tracking token"
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCreatedDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /orders/quote:
+    post:
+      tags:
+        - "Vendor"
+      summary: "Price an offer before ordering"
+      description: "Public. Returns the exact total for one offer found by the nearby search: the price with exchange when the client hands over an empty bottle (otherwise without), plus the vendor's delivery fee, or no fee for pickup. Writes nothing. An offer that exists but cannot be sold right now (vendor inactive or closed, offer switched off or expired) is `PROXIGAZ-409-013`; an unknown or removed offer is `PROXIGAZ-404-003`. Rate limited per client IP."
+      operationId: "quoteOrder"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteRequestDTO"
+      responses:
+        "200":
+          description: "Price breakdown"
+          headers:
+            Cache-Control:
+              description: "Always `no-store`: prices and availability change"
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /orders/{publicRef}:
+    get:
+      tags:
+        - "Order"
+      summary: "Track an order from its one-time tracking token"
+      description: "Public. Identifies the order by its public reference plus the one-time tracking token returned at creation (only the token's SHA-256 hash is stored). An unknown reference and a wrong token are deliberately indistinguishable (`PROXIGAZ-404-005`). Always `no-store`."
+      operationId: "trackOrder"
+      security: []
+      parameters:
+        - name: "publicRef"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 6
+            maxLength: 8
+            pattern: "^[0-9A-HJKMNP-TV-Z]+$"
+        - name: "X-Tracking-Token"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+            minLength: 32
+      responses:
+        "200":
+          description: "Current order state"
+          headers:
+            Cache-Control:
+              description: "Always `no-store`: the token identifies the order"
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackingOrderDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /orders/{publicRef}/cancel:
+    post:
+      tags:
+        - "Order"
+      summary: "Cancel an order before it is out for delivery"
+      description: "Public with the tracking token. Allowed while `EN_ATTENTE` or `CONFIRMEE`; anything else is `PROXIGAZ-409-014`. The open offer (`PROPOSED` or `ACCEPTED`) becomes `CANCELLED` and the active slot is freed. Always `no-store`."
+      operationId: "cancelOrder"
+      security: []
+      parameters:
+        - name: "publicRef"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 6
+            maxLength: 8
+            pattern: "^[0-9A-HJKMNP-TV-Z]+$"
+        - name: "X-Tracking-Token"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+            minLength: 32
+      responses:
+        "204":
+          description: "Order cancelled"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /orders/{publicRef}/reception:
+    post:
+      tags:
+        - "Order"
+      summary: "Client confirms reception of the bottle"
+      description: "Public with the tracking token. Allowed only from `LIVREE`; moves the order to `LIVREE_VERIFIEE`, which unlocks the future review. After 24 hours without confirmation the order auto-closes as `LIVREE` (review stays locked). Always `no-store`."
+      operationId: "confirmReception"
+      security: []
+      parameters:
+        - name: "publicRef"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 6
+            maxLength: 8
+            pattern: "^[0-9A-HJKMNP-TV-Z]+$"
+        - name: "X-Tracking-Token"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+            minLength: 32
+      responses:
+        "204":
+          description: "Reception confirmed"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /vendor/orders:
+    get:
+      tags:
+        - "Vendor"
+      summary: "List the orders addressed to me or confirmed by me"
+      description: "Returns a 0-based page of orders whose current `PROPOSED` offer is addressed to this vendor, plus orders this vendor has confirmed. Newest first. The vendor comes from the session, never from the request. Always `no-store`."
+      operationId: "listOwnVendorOrders"
+      security:
+        - vendorSessionAuth: []
+      parameters:
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            format: "int32"
+            minimum: 0
+            default: 0
+        - name: "size"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            format: "int32"
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: "My orders"
+          headers:
+            Cache-Control:
+              description: "Always `no-store`: order state changes"
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorOrderPageDTO"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /vendor/orders/{publicRef}/accept:
+    post:
+      tags:
+        - "Vendor"
+      summary: "Accept the order proposed to me"
+      description: "Allowed while the order is `EN_ATTENTE` and its current `PROPOSED` offer is addressed to this vendor and not expired: the order becomes `CONFIRMEE` (`confirmed_vendor_id` and `final_total` set) and the offer `ACCEPTED`. Anything else is `PROXIGAZ-409-014`; an order not addressed to this vendor is `PROXIGAZ-404-005`. Every call is recorded in the append-only order events."
+      operationId: "acceptOwnVendorOrder"
+      security:
+        - vendorSessionAuth: []
+      parameters:
+        - name: "publicRef"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 6
+            maxLength: 8
+            pattern: "^[0-9A-HJKMNP-TV-Z]+$"
+      responses:
+        "204":
+          description: "Order accepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /vendor/orders/{publicRef}/start:
+    post:
+      tags:
+        - "Vendor"
+      summary: "Start the delivery or the pickup preparation"
+      description: "Allowed only from `CONFIRMEE` and only by the confirmed vendor: the order becomes `EN_COURS`. Anything else is `PROXIGAZ-409-014`; an order not confirmed by this vendor is `PROXIGAZ-404-005`."
+      operationId: "startOwnVendorOrder"
+      security:
+        - vendorSessionAuth: []
+      parameters:
+        - name: "publicRef"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 6
+            maxLength: 8
+            pattern: "^[0-9A-HJKMNP-TV-Z]+$"
+      responses:
+        "204":
+          description: "Delivery started"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /vendor/orders/{publicRef}/handover:
+    post:
+      tags:
+        - "Vendor"
+      summary: "Submit the 4-digit handover code shown by the client"
+      description: "Allowed only from `EN_COURS` and only by the confirmed vendor. The correct code moves the order to `LIVREE` (`delivered_at` set, active slot freed). A wrong code is `PROXIGAZ-409-016` with the attempts left; after 3 wrong codes the order locks (`code_locked_at`) and further attempts are `PROXIGAZ-409-015` until an admin intervenes (D8). An order not confirmed by this vendor is `PROXIGAZ-404-005`."
+      operationId: "handOverOwnVendorOrder"
+      security:
+        - vendorSessionAuth: []
+      parameters:
+        - name: "publicRef"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 6
+            maxLength: 8
+            pattern: "^[0-9A-HJKMNP-TV-Z]+$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HandoverCodeRequestDTO"
+      responses:
+        "204":
+          description: "Bottle handed over"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/auth/login:
+    post:
+      tags:
+        - "User"
+      summary: "Authenticate an admin user"
+      description: "Exchanges admin credentials for a JWT. Repeated failures for the same email and IP are throttled with 429 and a `Retry-After` header."
+      operationId: "adminLogin"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginDTO"
+      responses:
+        "200":
+          description: "Admin authenticated"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponseDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/auth/me:
+    get:
+      tags:
+        - "User"
+      summary: "Return the authenticated admin identity"
+      description: "Returns the identity and roles of the authenticated admin."
+      operationId: "getAdminProfile"
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: "Authenticated admin identity"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProfileDTO"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/brands:
+    get:
+      tags:
+        - "Brand"
+      summary: "List the brand catalogue"
+      description: "Returns every brand sorted by name (case-insensitive). `isActive` restricts the list to active or inactive brands."
+      operationId: "listBrands"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "isActive"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+      responses:
+        "200":
+          description: "Brands sorted by name"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/BrandDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags:
+        - "Brand"
+      summary: "Add a brand to the catalogue"
+      description: "Creates an active brand. The name is trimmed and inner whitespace collapsed; names are unique regardless of case and spacing (`PROXIGAZ-409-003`). The creation is recorded in the audit log."
+      operationId: "createBrand"
+      security:
+        - adminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandCreateDTO"
+      responses:
+        "201":
+          description: "Brand created"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/vendors/{vendorId}/brands:
+    get:
+      tags:
+        - "VendorBrand"
+      summary: "List a vendor's brands"
+      description: "Returns the vendor's current brand offers (removed ones excluded), sorted by brand name (case-insensitive) then bottle size."
+      operationId: "listVendorBrands"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "vendorId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Vendor brand offers"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/VendorBrandDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags:
+        - "VendorBrand"
+      summary: "Add a brand offer to a vendor"
+      description: "Adds a brand and bottle size with its two prices. The brand must exist in the catalogue and be active (`PROXIGAZ-422-001`); a vendor sells each brand and size once (`PROXIGAZ-409-004`). Inactive vendors may still be edited. The change is recorded in the audit log."
+      operationId: "createVendorBrand"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "vendorId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVendorBrandDTO"
+      responses:
+        "201":
+          description: "Brand offer created"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreationResponseDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/vendors/{vendorId}/brands/{vendorBrandId}:
+    put:
+      tags:
+        - "VendorBrand"
+      summary: "Replace a vendor brand offer"
+      description: "Replaces the brand, size, prices and availability of an offer (full replacement). An offer of another vendor, or a removed one, is not found (`PROXIGAZ-404-003`). The change is recorded in the audit log."
+      operationId: "updateVendorBrand"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "vendorId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "vendorBrandId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVendorBrandDTO"
+      responses:
+        "204":
+          description: "Successful Operation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - "VendorBrand"
+      summary: "Remove a vendor brand offer"
+      description: "Soft delete: the offer becomes unavailable and disappears from listings and searches, but is kept for history. The removal is recorded in the audit log."
+      operationId: "deleteVendorBrand"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "vendorId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "vendorBrandId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "Brand offer removed"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/settings:
+    get:
+      tags:
+        - "User"
+      summary: "Read the effective settings"
+      description: "Returns the settings the server is running with. They come from environment configuration (ADR 0020) and change only with a restart. Never contains secrets."
+      operationId: "getSettings"
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: "Effective settings"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsDTO"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /admin/audit-log:
+    get:
+      tags:
+        - "Audit"
+      summary: "List admin audit log entries"
+      description: "Returns a 0-based page of admin write actions, newest first. Filter by target with `targetType` and `targetId`; `targetId` requires `targetType`. Metadata never contains credentials or session tokens."
+      operationId: "listAuditLog"
+      security:
+        - adminAuth: []
+      parameters:
+        - name: "targetType"
+          in: "query"
+          required: false
+          schema:
+            $ref: "#/components/schemas/AuditTargetTypeDTO"
+        - name: "targetId"
+          in: "query"
+          required: false
+          description: "Identifier of the audited target; requires `targetType`."
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 0
+            default: 0
+        - name: "size"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: "Page of audit entries, newest first"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogPaginationDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /demo:
+    get:
+      tags:
+        - "Demo"
+      summary: "Fetch all Demos"
+      description: "Fetch all Demos"
+      operationId: "fetchAllDemo"
+      security:
+        - oAuth:
+            - "demo:read:all"
+      parameters:
+        - name: "fieldsToExtractCode"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+          description: "specify the fields that will be present on the response"
+      responses:
+        "200":
+          description: "successful operation"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/DemoDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags:
+        - "Demo"
+      summary: "Create a new Demo"
+      description: "Create a new Demo"
+      operationId: "createDemo"
+      security:
+        - oAuth:
+            - "demo:create"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemoCreateDTO"
+      responses:
+        "201":
+          description: "successful operation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreationResponseDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /demo/{demoId}:
+    get:
+      tags:
+        - "Demo"
+      summary: "Fetch demo by id"
+      description: "Fetch demo by id"
+      operationId: "fetchDemoById"
+      security:
+        - oAuth:
+            - "demo:read"
+      parameters:
+        - name: "demoId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+          description: "represents the id of demo to fetch."
+        - name: "fieldsToExtractCode"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+          description: "specify the fields that will be present on the response"
+      responses:
+        "200":
+          description: "successful operation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoDTO"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    put:
+      tags:
+        - "Demo"
+      summary: "Replace an existing demo"
+      description: "Replaces an existing Demo (reference scaffold)."
+      operationId: "updateDemo"
+      security:
+        - oAuth:
+            - "demo:update"
+      parameters:
+        - name: "demoId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+          description: "UUID of the demo to update"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemoUpdateDTO"
+      responses:
+        "204":
+          description: "Demo updated successfully"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      tags:
+        - "Demo"
+      summary: "Delete an existing demo"
+      description: "Deletes an existing Demo (reference scaffold)."
+      operationId: "deleteDemo"
+      security:
+        - oAuth:
+            - "demo:delete"
+      parameters:
+        - name: "demoId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+          description: "UUID of the demo to delete"
+      responses:
+        "204":
+          description: "Demo deleted successfully"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+components:
+  securitySchemes:
+    adminAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+      description: "Admin JWT token for back-office operations"
+    vendorSessionAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "opaque"
+      description: "Vendor long-lived opaque session token (not a JWT), issued once at onboarding or rotation; only its SHA-256 hash is stored."
+    oAuth:
+      type: "oauth2"
+      description: "This API uses OAuth 2 with the Authorization Code grant flow."
+      flows:
+        authorizationCode:
+          authorizationUrl: "https://auth.oauth.proxigaz.cm"
+          tokenUrl: "https://token.oauth.proxigaz.cm"
+          scopes:
+            demo:read:all: "Needed to fetch all Demo objects"
+            demo:create: "Needed when to create a new Demo object"
+            demo:read: "Needed to fetch a Demo object by id"
+            demo:update: "Needed to update a Demo object"
+            demo:delete: "Needed to delete a Demo object"
+  schemas:
+    AdminLoginDTO:
+      type: "object"
+      required:
+        - "email"
+        - "password"
+      properties:
+        email:
+          type: "string"
+          format: "email"
+        password:
+          type: "string"
+          format: "password"
+          minLength: 8
+          writeOnly: true
+    LoginResponseDTO:
+      type: "object"
+      required:
+        - "accessToken"
+        - "tokenType"
+        - "expiresIn"
+      properties:
+        accessToken:
+          type: "string"
+        tokenType:
+          type: "string"
+          enum:
+            - "Bearer"
+        expiresIn:
+          type: "integer"
+          format: "int64"
+          description: "Access token lifetime in seconds"
+    AdminProfileDTO:
+      type: "object"
+      required:
+        - "id"
+        - "email"
+        - "roles"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        email:
+          type: "string"
+          format: "email"
+        roles:
+          type: "array"
+          items:
+            type: "string"
+          description: "List of admin roles"
+    DemoDTO:
+      type: "object"
+      required:
+        - "id"
+        - "name"
+        - "reference"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        reference:
+          type: "string"
+        description:
+          type: "string"
+    DemoCreateDTO:
+      type: "object"
+      required:
+        - "name"
+      properties:
+        name:
+          type: "string"
+        description:
+          type: "string"
+    CreationResponseDTO:
+      type: "object"
+      required:
+        - "newId"
+      properties:
+        newId:
+          type: "string"
+          format: "uuid"
+    DemoUpdateDTO:
+      type: "object"
+      required:
+        - "name"
+        - "description"
+      properties:
+        name:
+          type: "string"
+        description:
+          type: "string"
+    VendorWriteDTO:
+      type: "object"
+      description: "Vendor profile accepted by onboarding (POST) and full replacement (PUT)."
+      required:
+        - "name"
+        - "phone"
+        - "latitude"
+        - "longitude"
+        - "addressText"
+        - "isStation"
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+          description: "Admin contact email, stored on the vendor's owning user. Optional; on PUT, omitting it clears the stored email."
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 255
+        phone:
+          $ref: "#/components/schemas/PhoneNumberDTO"
+        latitude:
+          type: "number"
+          format: "double"
+          minimum: 1.6
+          maximum: 13.1
+          description: "Latitude in Cameroon bounding box (1.6 to 13.1)"
+        longitude:
+          type: "number"
+          format: "double"
+          minimum: 8.4
+          maximum: 16.2
+          description: "Longitude in Cameroon bounding box (8.4 to 16.2)"
+        addressText:
+          type: "string"
+          minLength: 1
+          maxLength: 512
+        isStation:
+          type: "boolean"
+        deliveryFeeType:
+          type: "string"
+          enum:
+            - "NONE"
+            - "FIXED"
+          description: "Delivery fee type: NONE or FIXED"
+        deliveryFeeAmount:
+          $ref: "#/components/schemas/MoneyDTO"
+    VendorOnboardingResponseDTO:
+      type: "object"
+      required:
+        - "vendorId"
+        - "sessionToken"
+      properties:
+        vendorId:
+          type: "string"
+          format: "uuid"
+        sessionToken:
+          type: "string"
+          description: "One-time bearer credential; it is not returned again after onboarding."
+    VendorStatusUpdateDTO:
+      type: "object"
+      required:
+        - "isActive"
+      properties:
+        isActive:
+          type: "boolean"
+    VendorDTO:
+      type: "object"
+      required:
+        - "vendorId"
+        - "name"
+        - "phone"
+        - "latitude"
+        - "longitude"
+        - "isStation"
+        - "isActive"
+        - "isOpenNow"
+      properties:
+        vendorId:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+          nullable: true
+          description: "Admin contact email"
+        phone:
+          $ref: "#/components/schemas/PhoneNumberDTO"
+        latitude:
+          type: "number"
+          format: "double"
+        longitude:
+          type: "number"
+          format: "double"
+        addressText:
+          type: "string"
+        isStation:
+          type: "boolean"
+        deliveryFeeType:
+          type: "string"
+        deliveryFeeAmount:
+          $ref: "#/components/schemas/MoneyDTO"
+        isActive:
+          type: "boolean"
+        isOpenNow:
+          type: "boolean"
+          description: "Whether the shop is open now. Set by the vendor (`PUT /vendor/open-status`), read-only for admins."
+        createdAt:
+          type: "string"
+          format: "date-time"
+          description: "When the vendor was created"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+          description: "When the vendor was last updated"
+        hasActiveSession:
+          type: "boolean"
+          description: "Whether the vendor has an active session"
+        sessionCreatedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+          description: "When the vendor session was created"
+        sessionLastUsedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+          description: "When the vendor session was last used"
+    VendorPaginationDTO:
+      type: "object"
+      required:
+        - "content"
+        - "page"
+        - "size"
+        - "totalElements"
+        - "totalPages"
+      properties:
+        content:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/VendorDTO"
+        page:
+          type: "integer"
+        size:
+          type: "integer"
+        totalElements:
+          type: "integer"
+          format: "int64"
+        totalPages:
+          type: "integer"
+    VendorSessionTokenDTO:
+      type: "object"
+      required:
+        - "sessionToken"
+      properties:
+        sessionToken:
+          type: "string"
+          description: "New one-time bearer credential; the previous token is revoked."
+    VendorSessionIdentityDTO:
+      type: "object"
+      required:
+        - "vendorId"
+      properties:
+        vendorId:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+          description: "Vendor name"
+        isActive:
+          type: "boolean"
+          description: "Whether the vendor is active"
+        isOpenNow:
+          type: "boolean"
+          description: "Whether the shop is open now (the vendor's own toggle)"
+    AuditTargetTypeDTO:
+      type: "string"
+      description: "Audit target types accepted by the `targetType` filter."
+      enum:
+        - "VENDOR"
+        - "BRAND"
+        - "VENDOR_BRAND"
+    AuditLogEntryDTO:
+      type: "object"
+      required:
+        - "id"
+        - "adminUserId"
+        - "action"
+        - "targetType"
+        - "targetId"
+        - "metadata"
+        - "createdAt"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        adminUserId:
+          type: "string"
+          format: "uuid"
+          description: "Admin user who performed the action"
+        adminEmail:
+          type: "string"
+          format: "email"
+          nullable: true
+          description: "Email of that admin, when known"
+        action:
+          type: "string"
+          description: "Admin write action. The set grows as features are audited: clients must accept values not listed here."
+          x-extensible-enum:
+            - "VENDOR_CREATED"
+            - "VENDOR_UPDATED"
+            - "VENDOR_ACTIVATED"
+            - "VENDOR_DEACTIVATED"
+            - "VENDOR_SESSION_ROTATED"
+            - "VENDOR_SESSION_REVOKED"
+            - "BRAND_CREATED"
+            - "VENDOR_BRAND_ADDED"
+            - "VENDOR_BRAND_UPDATED"
+            - "VENDOR_BRAND_REMOVED"
+        targetType:
+          type: "string"
+          description: "Kind of audited resource. The set grows as features are audited: clients must accept values not listed here."
+          x-extensible-enum:
+            - "VENDOR"
+            - "BRAND"
+            - "VENDOR_BRAND"
+        targetId:
+          type: "string"
+          format: "uuid"
+        metadata:
+          type: "object"
+          additionalProperties: true
+          description: "Action details: `isActive` (created), `changedFields` (updated), `previousActive` (status); vendor brand entries also carry `vendorId` and the previous and new prices. Never credentials or tokens."
+        createdAt:
+          type: "string"
+          format: "date-time"
+    AuditLogPaginationDTO:
+      type: "object"
+      required:
+        - "content"
+        - "page"
+        - "size"
+        - "totalElements"
+        - "totalPages"
+      properties:
+        content:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AuditLogEntryDTO"
+        page:
+          type: "integer"
+        size:
+          type: "integer"
+        totalElements:
+          type: "integer"
+          format: "int64"
+        totalPages:
+          type: "integer"
+    BrandDTO:
+      type: "object"
+      required:
+        - "id"
+        - "name"
+        - "isActive"
+        - "createdAt"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+          description: "Display name, trimmed with single inner spaces"
+        isActive:
+          type: "boolean"
+        createdAt:
+          type: "string"
+          format: "date-time"
+    BrandCreateDTO:
+      type: "object"
+      required:
+        - "name"
+      properties:
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 64
+          description: "Brand name; unique regardless of case and spacing"
+    CreateVendorBrandDTO:
+      type: "object"
+      required:
+        - "brandId"
+        - "sizeKg"
+        - "priceWithExchange"
+        - "priceWithoutExchange"
+        - "isAvailable"
+      properties:
+        brandId:
+          type: "string"
+          format: "uuid"
+          description: "Active brand of the catalogue (`GET /admin/brands`)"
+        sizeKg:
+          type: "number"
+          exclusiveMinimum: true
+          minimum: 0
+          maximum: 50
+          description: "Bottle size in kg, at most two decimals (e.g. 6, 12.5)"
+        priceWithExchange:
+          $ref: "#/components/schemas/MoneyDTO"
+        priceWithoutExchange:
+          $ref: "#/components/schemas/MoneyDTO"
+        isAvailable:
+          type: "boolean"
+        availableUntil:
+          type: "string"
+          format: "date-time"
+          nullable: true
+          description: "UTC instant until which the offer is sellable. Required and in the future when `isAvailable` is true; ignored otherwise."
+    MoneyDTO:
+      type: "object"
+      description: "An amount of money in a supported ISO 4217 currency. The client sends the currency (for example the currency of the vendor's country); the server rejects unsupported codes and amounts with more decimals than the currency allows."
+      required:
+        - "value"
+        - "currency"
+      properties:
+        value:
+          type: "number"
+          minimum: 0
+          description: "Amount in the given currency. XAF and XOF accept whole numbers only; the other supported currencies accept up to two decimals."
+          example: 6500
+        currency:
+          type: "string"
+          enum:
+            - "XAF"
+            - "XOF"
+            - "NGN"
+            - "EUR"
+            - "USD"
+          description: "ISO 4217 currency code chosen by the client."
+          example: "XAF"
+
+    PhoneNumberDTO:
+      type: "object"
+      description: "A phone number split into its international dialling code and national number."
+      required:
+        - "countryCode"
+        - "number"
+      properties:
+        countryCode:
+          type: "string"
+          pattern: "^237$"
+          description: "International dialling code; only 237 (Cameroon) is supported"
+          example: "237"
+        number:
+          type: "string"
+          pattern: "^[26]\\d{8}$"
+          description: "Nine-digit Cameroon mobile number without the country code"
+          example: "653492410"
+    VendorBrandDTO:
+      type: "object"
+      required:
+        - "id"
+        - "vendorId"
+        - "brandId"
+        - "brandName"
+        - "sizeKg"
+        - "priceWithExchange"
+        - "priceWithoutExchange"
+        - "isAvailable"
+        - "createdAt"
+        - "updatedAt"
+        - "warnings"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        vendorId:
+          type: "string"
+          format: "uuid"
+        brandId:
+          type: "string"
+          format: "uuid"
+        brandName:
+          type: "string"
+        sizeKg:
+          type: "number"
+        priceWithExchange:
+          $ref: "#/components/schemas/MoneyDTO"
+        priceWithoutExchange:
+          $ref: "#/components/schemas/MoneyDTO"
+        isAvailable:
+          type: "boolean"
+        availableUntil:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+        warnings:
+          type: "array"
+          description: "Non-blocking remarks about the offer. `PRICE_WITHOUT_EXCHANGE_NOT_HIGHER`: the price without exchange is not above the price with exchange."
+          items:
+            type: "string"
+            x-extensible-enum:
+              - "PRICE_WITHOUT_EXCHANGE_NOT_HIGHER"
+    VendorBrandAvailabilityDTO:
+      type: "object"
+      required:
+        - "isAvailable"
+      properties:
+        isAvailable:
+          type: "boolean"
+        availableUntil:
+          type: "string"
+          format: "date-time"
+          nullable: true
+          description: "UTC instant until which the offer is sellable; must be in the future. Omitted when switching on: end of the current day in Africa/Douala. Ignored when switching off."
+    VendorOpenStatusDTO:
+      type: "object"
+      required:
+        - "isOpenNow"
+      properties:
+        isOpenNow:
+          type: "boolean"
+    SettingsDTO:
+      type: "object"
+      description: "Effective settings. New settings are added as fields when their features land."
+      required:
+        - "searchRadiusMeters"
+        - "searchRadiusMaxMeters"
+      properties:
+        searchRadiusMeters:
+          type: "integer"
+          format: "int32"
+          description: "Nearby search radius used when the client does not ask for one (`PROXIGAZ_SEARCH_RADIUS_METERS`)"
+        searchRadiusMaxMeters:
+          type: "integer"
+          format: "int32"
+          description: "Largest radius a client may ask for; larger requests are capped (`PROXIGAZ_SEARCH_RADIUS_MAX_METERS`)"
+    NearbySearchResultDTO:
+      type: "object"
+      required:
+        - "radiusMeters"
+        - "vendors"
+      properties:
+        radiusMeters:
+          type: "integer"
+          format: "int32"
+          description: "Radius actually used: the requested one capped at the maximum, or the default"
+        vendors:
+          type: "array"
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/NearbyVendorDTO"
+    NearbyVendorDTO:
+      type: "object"
+      description: "A vendor as clients see it before ordering. No phone number (D16)."
+      required:
+        - "vendorId"
+        - "name"
+        - "isStation"
+        - "distanceMeters"
+        - "ratingCount"
+        - "brands"
+      properties:
+        vendorId:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        addressText:
+          type: "string"
+          nullable: true
+        isStation:
+          type: "boolean"
+        distanceMeters:
+          type: "integer"
+          format: "int32"
+          description: "Distance from the client, rounded to the metre"
+        latitude:
+          type: "number"
+          format: "double"
+          minimum: 1.6
+          maximum: 13.1
+          description: "Vendor latitude, for map pins; inside the Cameroon bounding box"
+        longitude:
+          type: "number"
+          format: "double"
+          minimum: 8.4
+          maximum: 16.2
+          description: "Vendor longitude, for map pins; inside the Cameroon bounding box"
+        deliveryFeeType:
+          type: "string"
+          nullable: true
+        deliveryFeeAmount:
+          $ref: "#/components/schemas/MoneyDTO"
+        ratingAverage:
+          type: "number"
+          format: "double"
+          nullable: true
+          description: "Average client rating; null until reviews exist (Sprint 3)"
+        ratingCount:
+          type: "integer"
+          format: "int32"
+          description: "Number of client ratings; 0 until reviews exist (Sprint 3)"
+        brands:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/NearbyBrandOfferDTO"
+    NearbyBrandOfferDTO:
+      type: "object"
+      required:
+        - "brandLinkId"
+        - "brandName"
+        - "sizeKg"
+        - "priceWithExchange"
+        - "priceWithoutExchange"
+      properties:
+        brandLinkId:
+          type: "string"
+          format: "uuid"
+          description: "Id of the vendor's offer, used to ask for a quote or order"
+        brandName:
+          type: "string"
+        sizeKg:
+          type: "number"
+        priceWithExchange:
+          $ref: "#/components/schemas/MoneyDTO"
+        priceWithoutExchange:
+          $ref: "#/components/schemas/MoneyDTO"
+    QuoteRequestDTO:
+      type: "object"
+      required:
+        - "brandLinkId"
+        - "hasEmptyBottle"
+        - "isPickup"
+      properties:
+        brandLinkId:
+          type: "string"
+          format: "uuid"
+          description: "Offer id from `GET /vendors/nearby` (`brands[].brandLinkId`)"
+        hasEmptyBottle:
+          type: "boolean"
+          description: "The client hands over an empty bottle (price with exchange)"
+        isPickup:
+          type: "boolean"
+          description: "The client collects the bottle (no delivery fee)"
+    CreateOrderRequestDTO:
+      type: "object"
+      required:
+        - "clientPhone"
+        - "brandLinkId"
+        - "hasEmptyBottle"
+        - "isPickup"
+        - "quotedTotal"
+      properties:
+        clientPhone:
+          type: "string"
+          minLength: 1
+          maxLength: 32
+          description: "Cameroon phone in E.164 or supported local format; normalized before storage"
+        brandLinkId:
+          type: "string"
+          format: "uuid"
+          description: "Offer id from `GET /vendors/nearby` (`brands[].brandLinkId`)"
+        hasEmptyBottle:
+          type: "boolean"
+        isPickup:
+          type: "boolean"
+        clientLocation:
+          $ref: "#/components/schemas/OrderLocationDTO"
+        clientLandmark:
+          type: "string"
+          minLength: 3
+          maxLength: 200
+          description: "Required for delivery; omitted for pickup"
+        quotedTotal:
+          $ref: "#/components/schemas/MoneyDTO"
+    OrderLocationDTO:
+      type: "object"
+      required:
+        - "latitude"
+        - "longitude"
+      properties:
+        latitude:
+          type: "number"
+          format: "double"
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: "number"
+          format: "double"
+          minimum: -180
+          maximum: 180
+    OrderCreatedDTO:
+      type: "object"
+      required:
+        - "publicRef"
+        - "trackingToken"
+        - "status"
+        - "total"
+        - "isPickup"
+      properties:
+        publicRef:
+          type: "string"
+          minLength: 6
+          maxLength: 8
+          pattern: "^[0-9A-HJKMNP-TV-Z]+$"
+        trackingToken:
+          type: "string"
+          minLength: 32
+          description: "One-time secret; only its SHA-256 hash is stored"
+        status:
+          type: "string"
+          enum:
+            - "EN_ATTENTE"
+        total:
+          $ref: "#/components/schemas/MoneyDTO"
+        isPickup:
+          type: "boolean"
+    OrderStatusDTO:
+      type: "string"
+      description: "Order lifecycle states (Analysis 4.1). Active: EN_ATTENTE, CONFIRMEE, EN_COURS. Terminal: EXPIREE, ANNULEE, ECHOUEE; LIVREE_VERIFIEE closes the order, LIVREE auto-closes after 24 h."
+      enum:
+        - "EN_ATTENTE"
+        - "CONFIRMEE"
+        - "EN_COURS"
+        - "LIVREE"
+        - "LIVREE_VERIFIEE"
+        - "EXPIREE"
+        - "ANNULEE"
+        - "ECHOUEE"
+    TrackingOrderDTO:
+      type: "object"
+      description: "Order state as the tracking screen sees it. Never contains the confirmation code."
+      required:
+        - "publicRef"
+        - "status"
+        - "sizeKg"
+        - "unitPrice"
+        - "deliveryFee"
+        - "total"
+        - "isPickup"
+        - "createdAt"
+      properties:
+        publicRef:
+          type: "string"
+          minLength: 6
+          maxLength: 8
+          pattern: "^[0-9A-HJKMNP-TV-Z]+$"
+        status:
+          $ref: "#/components/schemas/OrderStatusDTO"
+        sizeKg:
+          type: "number"
+          format: "double"
+        unitPrice:
+          $ref: "#/components/schemas/MoneyDTO"
+        deliveryFee:
+          $ref: "#/components/schemas/MoneyDTO"
+        total:
+          $ref: "#/components/schemas/MoneyDTO"
+        isPickup:
+          type: "boolean"
+        vendorName:
+          type: "string"
+          nullable: true
+          description: "Name of the confirmed vendor; null until the order is accepted"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        confirmedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        startedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        deliveredAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        clientConfirmedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+    HandoverCodeRequestDTO:
+      type: "object"
+      required:
+        - "code"
+      properties:
+        code:
+          type: "string"
+          minLength: 4
+          maxLength: 4
+          pattern: "^[0-9]{4}$"
+    VendorOrderDTO:
+      type: "object"
+      description: "An order on the vendor dashboard. Never contains the client phone number (D16)."
+      required:
+        - "publicRef"
+        - "status"
+        - "sizeKg"
+        - "brandName"
+        - "total"
+        - "isPickup"
+        - "createdAt"
+      properties:
+        publicRef:
+          type: "string"
+          minLength: 6
+          maxLength: 8
+          pattern: "^[0-9A-HJKMNP-TV-Z]+$"
+        status:
+          $ref: "#/components/schemas/OrderStatusDTO"
+        brandName:
+          type: "string"
+        sizeKg:
+          type: "number"
+          format: "double"
+        total:
+          $ref: "#/components/schemas/MoneyDTO"
+        isPickup:
+          type: "boolean"
+        clientLandmark:
+          type: "string"
+          nullable: true
+          description: "Where to deliver; null for pickup orders"
+        clientLocation:
+          $ref: "#/components/schemas/GeoPointDTO"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        expiresAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+          description: "Expiry of my current proposed offer; null once accepted or later"
+    VendorOrderPageDTO:
+      type: "object"
+      required:
+        - "content"
+        - "page"
+        - "size"
+        - "totalElements"
+        - "totalPages"
+      properties:
+        content:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/VendorOrderDTO"
+        page:
+          type: "integer"
+        size:
+          type: "integer"
+        totalElements:
+          type: "integer"
+          format: "int64"
+        totalPages:
+          type: "integer"
+    GeoPointDTO:
+      type: "object"
+      description: "A WGS 84 position"
+      required:
+        - "latitude"
+        - "longitude"
+      properties:
+        latitude:
+          type: "number"
+          format: "double"
+          minimum: 1.6
+          maximum: 13.1
+        longitude:
+          type: "number"
+          format: "double"
+          minimum: 8.4
+          maximum: 16.2
+    QuoteDTO:
+      type: "object"
+      required:
+        - "brandLinkId"
+        - "hasEmptyBottle"
+        - "isPickup"
+        - "unitPrice"
+        - "deliveryFee"
+        - "total"
+        - "quotedAt"
+      properties:
+        brandLinkId:
+          type: "string"
+          format: "uuid"
+        hasEmptyBottle:
+          type: "boolean"
+        isPickup:
+          type: "boolean"
+        unitPrice:
+          $ref: "#/components/schemas/MoneyDTO"
+        deliveryFee:
+          $ref: "#/components/schemas/MoneyDTO"
+        total:
+          $ref: "#/components/schemas/MoneyDTO"
+        quotedAt:
+          type: "string"
+          format: "date-time"
+          description: "When the price was computed (UTC)"
+    ProblemDTO:
+      type: "object"
+      description: "RFC 7807 Problem Details"
+      required:
+        - "type"
+        - "title"
+        - "status"
+        - "code"
+        - "correlationId"
+      properties:
+        type:
+          type: "string"
+          format: "uri"
+          description: "A URI reference that identifies the problem type"
+          example: "https://api.proxigaz.cm/probs/vendor-not-found"
+        title:
+          type: "string"
+          description: "A short, human-readable summary of the problem type"
+          example: "Vendor Not Found"
+        status:
+          type: "integer"
+          description: "The HTTP status code generated by the origin server"
+          example: 404
+        code:
+          type: "string"
+          description: "Application-specific error code"
+          example: "PROXIGAZ-404-002"
+        correlationId:
+          type: "string"
+          description: "A unique identifier for this occurrence of the problem"
+          example: "abc123-def456"
+        detail:
+          type: "string"
+          description: "A human-readable explanation specific to this occurrence"
+          example: "Vendor with id 123 was not found"
+        instance:
+          type: "string"
+          format: "uri"
+          description: "A URI reference that identifies the specific occurrence of the problem"
+        timestamp:
+          type: "string"
+          format: "date-time"
+          description: "When the problem occurred"
+        errors:
+          type: "array"
+          description: "Field-level validation errors"
+          items:
+            type: "object"
+            properties:
+              field:
+                type: "string"
+                description: "The field that caused the error"
+              message:
+                type: "string"
+                description: "The error message for this field"
+        currentQuote:
+          $ref: "#/components/schemas/QuoteDTO"
+  responses:
+    BadRequest:
+      description: "Bad Request - Invalid input"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDTO"
+    Unauthorized:
+      description: "Unauthorized - Authentication required"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDTO"
+    Forbidden:
+      description: "Forbidden - Insufficient permissions"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDTO"
+    NotFound:
+      description: "Not Found - Resource does not exist"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDTO"
+    Conflict:
+      description: "Conflict - Resource already exists or operation conflicts"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDTO"
+    UnprocessableEntity:
+      description: "Unprocessable Entity - The request references something that cannot be used"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDTO"
+    TooManyRequests:
+      description: "Too Many Requests - Rate limit exceeded. Retry after the time specified in Retry-After."
+      headers:
+        Retry-After:
+          description: "Seconds to wait before retrying"
+          schema:
+            type: "integer"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDTO"
+    InternalServerError:
+      description: "Internal Server Error"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDTO"

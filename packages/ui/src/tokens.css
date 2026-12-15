@@ -1,0 +1,111 @@
+/*
+ * ProxiGaz design tokens — from the Charte Graphique v1.0.
+ *
+ * Palette: Vert profond #0B5D3B, Jaune ambre #F2B544, Anthracite #29332F,
+ * Blanc cassé #F7F7F1, white surfaces.
+ * Typography: Poppins (titles, brand), Inter (interface, forms).
+ * Motion: 140–220 ms, useful only, respects prefers-reduced-motion.
+ * Amber is never used for small text on light backgrounds.
+ */
+
+:root {
+  /* Brand palette */
+  --pg-green: #0b5d3b;
+  --pg-green-strong: #084a2f;
+  --pg-green-soft: #e3efe8;
+  --pg-amber: #f2b544;
+  --pg-amber-soft: #fdf3dd;
+  --pg-anthracite: #29332f;
+  --pg-off-white: #f7f7f1;
+  --pg-white: #ffffff;
+
+  /* Semantic surfaces */
+  --pg-surface-page: var(--pg-off-white);
+  --pg-surface-card: var(--pg-white);
+  --pg-surface-sunken: #efefe8;
+  --pg-surface-brand: var(--pg-green);
+  --pg-surface-inverse: var(--pg-anthracite);
+
+  /* Semantic ink */
+  --pg-ink: var(--pg-anthracite);
+  --pg-ink-muted: #5c6660;
+  --pg-ink-inverse: var(--pg-off-white);
+  --pg-ink-on-brand: var(--pg-white);
+  --pg-ink-link: var(--pg-green);
+  --pg-ink-accent-strong: #8a5a00; /* amber-family text usable on light surfaces */
+
+  /* States */
+  --pg-danger: #b3372f;
+  --pg-danger-soft: #fbe9e7;
+  --pg-success: var(--pg-green);
+  --pg-success-soft: var(--pg-green-soft);
+  --pg-warning: var(--pg-amber);
+  --pg-warning-soft: var(--pg-amber-soft);
+  --pg-focus-ring: var(--pg-green);
+
+  /* Typography */
+  --pg-font-brand: 'Poppins', system-ui, sans-serif;
+  --pg-font-ui: 'Inter', system-ui, sans-serif;
+  --pg-text-xs: 0.75rem; /* 12 */
+  --pg-text-sm: 0.875rem; /* 14 */
+  --pg-text-md: 1rem; /* 16 */
+  --pg-text-lg: 1.1875rem; /* 19 */
+  --pg-text-xl: 1.4375rem; /* 23 */
+  --pg-text-2xl: 1.75rem; /* 28 */
+  --pg-text-3xl: 2.125rem; /* 34 */
+  --pg-leading-tight: 1.25;
+  --pg-leading-normal: 1.55;
+
+  /* Spacing scale */
+  --pg-space-1: 0.25rem;
+  --pg-space-2: 0.5rem;
+  --pg-space-3: 0.75rem;
+  --pg-space-4: 1rem;
+  --pg-space-5: 1.5rem;
+  --pg-space-6: 2rem;
+  --pg-space-7: 3rem;
+  --pg-space-8: 4rem;
+
+  /* Radius */
+  --pg-radius-sm: 0.375rem;
+  --pg-radius-md: 0.625rem;
+  --pg-radius-lg: 1rem;
+  --pg-radius-pill: 999px;
+
+  /* Elevation */
+  --pg-shadow-1: 0 1px 2px rgb(41 51 47 / 0.08);
+  --pg-shadow-2: 0 2px 8px rgb(41 51 47 / 0.1);
+  --pg-shadow-3: 0 8px 24px rgb(41 51 47 / 0.14);
+
+  /* Motion — charter band: 140–220 ms */
+  --pg-duration-fast: 140ms;
+  --pg-duration-normal: 180ms;
+  --pg-duration-slow: 220ms;
+  --pg-ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --pg-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Touch targets (charter: generous mobile targets) */
+  --pg-tap-min: 44px;
+
+  /* Z-index layers */
+  --pg-z-map: 0;
+  --pg-z-header: 10;
+  --pg-z-sheet: 20;
+  --pg-z-toast: 30;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --pg-duration-fast: 0ms;
+    --pg-duration-normal: 0ms;
+    --pg-duration-slow: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
