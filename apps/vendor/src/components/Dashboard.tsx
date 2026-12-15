@@ -3,6 +3,7 @@ import type { VendorSessionIdentityDTO } from '@proxigaz/api';
 import { Button } from '@proxigaz/ui';
 import { OpenToggle } from './OpenToggle';
 import { OffersList } from './OffersList';
+import { OrdersBoard } from './OrdersBoard';
 import { Pill } from './ui';
 
 /**
@@ -35,6 +36,13 @@ export function Dashboard({
           {t('vendor.offersTitle')}
         </h2>
         <OffersList />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--pg-ink-muted)]">
+          {t('vendor.ordersTitle')}
+        </h2>
+        <OrdersBoard />
       </section>
 
       <div className="pt-2">
