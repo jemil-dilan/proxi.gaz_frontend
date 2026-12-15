@@ -14,7 +14,7 @@ type ViewMode = 'map' | 'list';
 const COMMON_SIZES = [6, 12.5];
 const DEFAULT_CITY = { lat: 4.0511, lng: 9.7679 } as const;
 
-export function NearbyScreen() {
+export function NearbyScreen({ onOpenTracking }: { onOpenTracking: () => void }) {
   const { t, language: locale } = useI18n();
   const { state, lastPosition, locate, setPosition } = useLocation();
 
@@ -97,19 +97,29 @@ export function NearbyScreen() {
           <h1 className="text-[var(--pg-text-xl)] font-semibold text-[var(--pg-ink-inverse)]">
             {t('find.title')}
           </h1>
-          {position ? (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setView('map');
-                setPicking(true);
-              }}
+              onClick={onOpenTracking}
               className="pg-pressable flex min-h-[var(--pg-tap-min)] items-center gap-1.5 rounded-[var(--pg-radius-pill)] bg-white/12 px-3 py-2 text-xs font-medium text-[var(--pg-ink-inverse)]"
             >
-              <PinIcon />
-              {position.source === 'geolocation' ? t('find.myPosition') : t('find.changeLocation')}
+              <TrackIcon />
+              {t('track.open')}
             </button>
-          ) : null}
+            {position ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setView('map');
+                  setPicking(true);
+                }}
+                className="pg-pressable flex min-h-[var(--pg-tap-min)] items-center gap-1.5 rounded-[var(--pg-radius-pill)] bg-white/12 px-3 py-2 text-xs font-medium text-[var(--pg-ink-inverse)]"
+              >
+                <PinIcon />
+                {position.source === 'geolocation' ? t('find.myPosition') : t('find.changeLocation')}
+              </button>
+            ) : null}
+          </div>
         </div>
         <p className="mt-1 text-sm text-[var(--pg-ink-inverse)]/80">{t('find.subtitle')}</p>
       </header>
@@ -251,6 +261,10 @@ export function NearbyScreen() {
           brandName={selectedOffer.offer.brandName}
           sizeKg={selectedOffer.offer.sizeKg}
           clientLocation={position ? { lat: position.lat, lng: position.lng } : null}
+          onTrack={() => {
+            setSelected(null);
+            onOpenTracking();
+          }}
           onClose={() => setSelected(null)}
         />
       ) : null}
@@ -280,6 +294,23 @@ function PinIcon() {
     >
       <path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11Z" />
       <circle cx="12" cy="10" r="2.5" />
+    </svg>
+  );
+}
+
+function TrackIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
     </svg>
   );
 }

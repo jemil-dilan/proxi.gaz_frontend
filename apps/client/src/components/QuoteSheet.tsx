@@ -24,6 +24,7 @@ export function QuoteSheet({
   brandName,
   sizeKg,
   clientLocation,
+  onTrack,
   onClose,
 }: {
   vendorName: string;
@@ -32,6 +33,8 @@ export function QuoteSheet({
   sizeKg: number;
   /** The client's position; sent with the order when known (delivery). */
   clientLocation: { lat: number; lng: number } | null;
+  /** Jump to the tracking screen right after a successful order. */
+  onTrack?: () => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -133,8 +136,13 @@ export function QuoteSheet({
               {created.publicRef}
             </p>
             <p className="mt-4 text-sm text-[var(--pg-ink-muted)]">{t('order.successHint')}</p>
-            <div className="mt-6">
-              <Button size="lg" onClick={onClose} className="w-full">
+            <div className="mt-6 flex gap-2">
+              {onTrack ? (
+                <Button size="lg" onClick={onTrack} className="flex-1">
+                  {t('track.open')}
+                </Button>
+              ) : null}
+              <Button size="lg" variant={onTrack ? 'secondary' : undefined} onClick={onClose} className="flex-1">
                 {t('common.close')}
               </Button>
             </div>
