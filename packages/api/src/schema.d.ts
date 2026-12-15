@@ -236,6 +236,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{publicRef}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Track an order from its one-time tracking token
+         * @description Public. Identifies the order by its public reference plus the one-time tracking token returned at creation (only the token's SHA-256 hash is stored). An unknown reference and a wrong token are deliberately indistinguishable (`PROXIGAZ-404-005`). Always `no-store`.
+         */
+        get: operations["trackOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{publicRef}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an order before it is out for delivery
+         * @description Public with the tracking token. Allowed while `EN_ATTENTE` or `CONFIRMEE`; anything else is `PROXIGAZ-409-014`. The open offer (`PROPOSED` or `ACCEPTED`) becomes `CANCELLED` and the active slot is freed. Always `no-store`.
+         */
+        post: operations["cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{publicRef}/reception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Client confirms reception of the bottle
+         * @description Public with the tracking token. Allowed only from `LIVREE`; moves the order to `LIVREE_VERIFIEE`, which unlocks the future review. After 24 hours without confirmation the order auto-closes as `LIVREE` (review stays locked). Always `no-store`.
+         */
+        post: operations["confirmReception"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the orders addressed to me or confirmed by me
+         * @description Returns a 0-based page of orders whose current `PROPOSED` offer is addressed to this vendor, plus orders this vendor has confirmed. Newest first. The vendor comes from the session, never from the request. Always `no-store`.
+         */
+        get: operations["listOwnVendorOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor/orders/{publicRef}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the order proposed to me
+         * @description Allowed while the order is `EN_ATTENTE` and its current `PROPOSED` offer is addressed to this vendor and not expired: the order becomes `CONFIRMEE` (`confirmed_vendor_id` and `final_total` set) and the offer `ACCEPTED`. Anything else is `PROXIGAZ-409-014`; an order not addressed to this vendor is `PROXIGAZ-404-005`. Every call is recorded in the append-only order events.
+         */
+        post: operations["acceptOwnVendorOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor/orders/{publicRef}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the delivery or the pickup preparation
+         * @description Allowed only from `CONFIRMEE` and only by the confirmed vendor: the order becomes `EN_COURS`. Anything else is `PROXIGAZ-409-014`; an order not confirmed by this vendor is `PROXIGAZ-404-005`.
+         */
+        post: operations["startOwnVendorOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor/orders/{publicRef}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit the 4-digit handover code shown by the client
+         * @description Allowed only from `EN_COURS` and only by the confirmed vendor. The correct code moves the order to `LIVREE` (`delivered_at` set, active slot freed). A wrong code is `PROXIGAZ-409-016` with the attempts left; after 3 wrong codes the order locks (`code_locked_at`) and further attempts are `PROXIGAZ-409-015` until an admin intervenes (D8). An order not confirmed by this vendor is `PROXIGAZ-404-005`.
+         */
+        post: operations["handOverOwnVendorOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/auth/login": {
         parameters: {
             query?: never;
@@ -827,6 +967,72 @@ export interface components {
             total: components["schemas"]["MoneyDTO"];
             isPickup: boolean;
         };
+        /**
+         * @description Order lifecycle states (Analysis 4.1). Active: EN_ATTENTE, CONFIRMEE, EN_COURS. Terminal: EXPIREE, ANNULEE, ECHOUEE; LIVREE_VERIFIEE closes the order, LIVREE auto-closes after 24 h.
+         * @enum {string}
+         */
+        OrderStatusDTO: "EN_ATTENTE" | "CONFIRMEE" | "EN_COURS" | "LIVREE" | "LIVREE_VERIFIEE" | "EXPIREE" | "ANNULEE" | "ECHOUEE";
+        /** @description Order state as the tracking screen sees it. Never contains the confirmation code. */
+        TrackingOrderDTO: {
+            publicRef: string;
+            status: components["schemas"]["OrderStatusDTO"];
+            /** Format: double */
+            sizeKg: number;
+            unitPrice: components["schemas"]["MoneyDTO"];
+            deliveryFee: components["schemas"]["MoneyDTO"];
+            total: components["schemas"]["MoneyDTO"];
+            isPickup: boolean;
+            /** @description Name of the confirmed vendor; null until the order is accepted */
+            vendorName?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            confirmedAt?: string | null;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            deliveredAt?: string | null;
+            /** Format: date-time */
+            clientConfirmedAt?: string | null;
+        };
+        HandoverCodeRequestDTO: {
+            code: string;
+        };
+        /** @description An order on the vendor dashboard. Never contains the client phone number (D16). */
+        VendorOrderDTO: {
+            publicRef: string;
+            status: components["schemas"]["OrderStatusDTO"];
+            brandName: string;
+            /** Format: double */
+            sizeKg: number;
+            total: components["schemas"]["MoneyDTO"];
+            isPickup: boolean;
+            /** @description Where to deliver; null for pickup orders */
+            clientLandmark?: string | null;
+            clientLocation?: components["schemas"]["GeoPointDTO"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Expiry of my current proposed offer; null once accepted or later
+             */
+            expiresAt?: string | null;
+        };
+        VendorOrderPageDTO: {
+            content: components["schemas"]["VendorOrderDTO"][];
+            page: number;
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            totalPages: number;
+        };
+        /** @description A WGS 84 position */
+        GeoPointDTO: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
         QuoteDTO: {
             /** Format: uuid */
             brandLinkId: string;
@@ -1375,6 +1581,190 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    trackOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Tracking-Token": string;
+            };
+            path: {
+                publicRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current order state */
+            200: {
+                headers: {
+                    /** @description Always `no-store`: the token identifies the order */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingOrderDTO"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    cancelOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Tracking-Token": string;
+            };
+            path: {
+                publicRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Order cancelled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    confirmReception: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Tracking-Token": string;
+            };
+            path: {
+                publicRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reception confirmed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listOwnVendorOrders: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My orders */
+            200: {
+                headers: {
+                    /** @description Always `no-store`: order state changes */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorOrderPageDTO"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    acceptOwnVendorOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Order accepted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    startOwnVendorOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery started */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    handOverOwnVendorOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverCodeRequestDTO"];
+            };
+        };
+        responses: {
+            /** @description Bottle handed over */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             500: components["responses"]["InternalServerError"];
         };
     };

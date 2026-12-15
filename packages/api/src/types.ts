@@ -33,6 +33,11 @@ export type PhoneNumberDTO = Schemas['PhoneNumberDTO'];
 export type CreationResponseDTO = Schemas['CreationResponseDTO'];
 export type CreateOrderRequestDTO = Schemas['CreateOrderRequestDTO'];
 export type OrderCreatedDTO = Schemas['OrderCreatedDTO'];
+export type OrderStatusDTO = Schemas['OrderStatusDTO'];
+export type TrackingOrderDTO = Schemas['TrackingOrderDTO'];
+export type HandoverCodeRequestDTO = Schemas['HandoverCodeRequestDTO'];
+export type VendorOrderDTO = Schemas['VendorOrderDTO'];
+export type VendorOrderPageDTO = Schemas['VendorOrderPageDTO'];
 
 export type VendorSort = NonNullable<
   operations['listVendors']['parameters']['query']

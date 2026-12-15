@@ -9,12 +9,15 @@ import type {
   CreateVendorBrandDTO,
   CreateOrderRequestDTO,
   CreationResponseDTO,
+  HandoverCodeRequestDTO,
   LoginResponseDTO,
   NearbySearchResultDTO,
   OrderCreatedDTO,
   QuoteDTO,
   QuoteRequestDTO,
   SettingsDTO,
+  TrackingOrderDTO,
+  VendorOrderPageDTO,
   VendorBrandAvailabilityDTO,
   VendorBrandDTO,
   VendorDTO,
@@ -214,4 +217,55 @@ export function quoteOrder(client: ApiClient, body: QuoteRequestDTO) {
 
 export function createOrder(client: ApiClient, body: CreateOrderRequestDTO) {
   return client.request<OrderCreatedDTO>('POST', '/orders', { realm: null, body });
+}
+
+// -------------------------------------------------------------- Client orders
+
+/**
+ * Order tracking identifies the order by publicRef plus the one-time
+ * tracking token from creation (header, never a query param). The two
+ * resources are attached to the token holder, not to an account.
+ */
+export function trackOrder(client: ApiClient, publicRef: string, trackingToken: string) {
+  return client.request<TrackingOrderDTO>('GET', `/orders/${encodeURIComponent(publicRef)}`, {
+    realm: null,
+    headers: { 'X-Tracking-Token': trackingToken },
+  });
+}
+
+export function cancelOrder(client: ApiClient, publicRef: string, trackingToken: string) {
+  return client.request<void>('POST', `/orders/${encodeURIComponent(publicRef)}/cancel`, {
+    realm: null,
+    headers: { 'X-Tracking-Token': trackingToken },
+  });
+}
+
+export function confirmReception(client: ApiClient, publicRef: string, trackingToken: string) {
+  return client.request<void>('POST', `/orders/${encodeURIComponent(publicRef)}/reception`, {
+    realm: null,
+    headers: { 'X-Tracking-Token': trackingToken },
+  });
+}
+
+// -------------------------------------------------------------- Vendor orders
+
+export type ListOwnVendorOrdersParams = { page?: number; size?: number };
+
+export function listOwnVendorOrders(client: ApiClient, params: ListOwnVendorOrdersParams = {}) {
+  return client.request<VendorOrderPageDTO>('GET', '/vendor/orders', {
+    realm: 'vendor',
+    query: params,
+  });
+}
+
+export function acceptOwnVendorOrder(client: ApiClient, publicRef: string) {
+  return client.request<void>('POST', `/vendor/orders/${encodeURIComponent(publicRef)}/accept`, { realm: 'vendor' });
+}
+
+export function startOwnVendorOrder(client: ApiClient, publicRef: string) {
+  return client.request<void>('POST', `/vendor/orders/${encodeURIComponent(publicRef)}/start`, { realm: 'vendor' });
+}
+
+export function handOverOwnVendorOrder(client: ApiClient, publicRef: string, body: HandoverCodeRequestDTO) {
+  return client.request<void>('POST', `/vendor/orders/${encodeURIComponent(publicRef)}/handover`, { realm: 'vendor', body });
 }

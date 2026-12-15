@@ -47,6 +47,8 @@ export class ApiClient {
       realm?: AuthRealm | null;
       query?: Record<string, string | number | boolean | undefined>;
       body?: unknown;
+      /** Extra headers (e.g. X-Tracking-Token for order tracking). */
+      headers?: Record<string, string>;
     } = {},
   ): Promise<TResponse> {
     // Relative base URLs (dev proxy) resolve against the current page origin.
@@ -55,7 +57,7 @@ export class ApiClient {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
 
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...options.headers };
     const realm = options.realm;
     if (realm) {
       const token = this.tokens[realm];
