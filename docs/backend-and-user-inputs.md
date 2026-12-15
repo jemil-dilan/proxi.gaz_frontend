@@ -18,27 +18,20 @@ all frontend verification runs against network-layer mocks.
 
 Until then, every integration claim is "wire-shape verified against mocks", not live-verified.
 
-## 2. Blocking: order lifecycle endpoints (order tracking, vendor dashboard, handover, reviews)
+## 2. ✅ Order lifecycle — SHIPPED, one gap left
 
-**Still missing** from `contracts/main.yaml` (we codegen types from it):
+The order endpoints landed in `contracts/main.yaml` (`POST /orders`, `GET /orders/{publicRef}`
+with `X-Tracking-Token`, cancel, reception, `GET /vendor/orders` + accept/start/handover) and the
+frontend is built against them (see `docs/sprints/sprint-3.md` addendum). Remaining:
 
-| Endpoint (proposed)                         | Purpose                              |
-| ------------------------------------------- | ------------------------------------ |
-| `GET /orders/{publicRef}` w/ tracking token | tracking screen from the stored token |
-| `GET /client/orders` / `GET /vendor/orders` | history + vendor dashboard list      |
-| `POST /vendor/orders/{id}/confirm|refuse`   | vendor accepts / refuses             |
-| `POST /vendor/orders/{id}/ready`            | bottle ready for pickup/delivery     |
-| `POST /orders/{id}/handover` (code in body) | 4-digit code validates the exchange  |
-| `POST /orders/{id}/review`                  | rating + comment                     |
-
-Decisions we need alongside the endpoints:
-
-- **State machine**: the exact allowed transitions (e.g. `PENDING → CONFIRMED → READY → HANDED_OVER → REVIEWED`, plus `REFUSED`/`EXPIRED` from where?).
-- **Who may transition what** (client? vendor? system timeout?).
-- **Order status enum values** — the tracking UI, stepper and vendor board will hard-code them.
-- **4-digit code**: generated server-side at which transition? Returned to whom (client only)? Retry/expiry rules?
-- **Fallback stepper**: what exactly triggers "vendor not responding" (timeout duration?) and what the client may do then (re-route to another vendor? cancel?).
-- **Reviews**: one per order? rating scale (the kit mock shows stars — 1–5?), comment optional?
+- **4-digit handover code gap:** the client is supposed to *show* the code to the vendor, but no
+  response carries it — `OrderCreatedDTO` has `publicRef` + `trackingToken` only and
+  `TrackingOrderDTO` explicitly excludes the code. Needed: return the code at creation (or expose
+  it in the tracking payload).
+- **`PROXIGAZ-409-016` "attempts left":** confirm the channel (problem `detail` text vs
+  `errors[]`) — the vendor UI currently shows a generic retry message rather than a live counter.
+- **Reviews** (`POST /orders/{id}/review` or equivalent) still don't exist — FE-S3-T08 blocked.
+  Decide rating scale (1–5 stars?) and one-review-per-order.
 
 ## 3. Blocking: Web Push (FE-S3-T09 / notifications)
 
@@ -57,7 +50,7 @@ Decisions we need alongside the endpoints:
 - **Currency**: everything is XAF with no decimals in the mocks. Confirm XAF-only for MVP so `formatMoney` stays as-is.
 - **Availability deadline**: we send `{isAvailable:true}` with no `availableUntil` (server applies end-of-day Africa/Douala). Confirm that is the intended UX, or whether vendors must be able to pick a custom deadline (would need a picker + validation rules: min/max horizon, timezone).
 - **Vendor identity fields**: `VendorSessionIdentityDTO` currently carries `vendorId`, `name?`, `isActive?`, `isOpenNow?`. If the dashboard will show more (address, rating, pending-order count badge), the DTO needs them.
-- **Pagination**: do any list endpoints we consume paginate (`GET /vendor/orders`, history)? If yes, cursor or page-number, and default page size.
+- **Pagination**: `GET /vendor/orders` paginates (page/size, 0-based) — done. Do any client-side lists paginate later (order history)? If yes, same page/size shape please.
 - **Rate limiting**: 429s observed shape is a plain problem — confirm `Retry-After` seconds will be set so we can show "réessayez dans X s".
 
 ## 6. Environment / ops

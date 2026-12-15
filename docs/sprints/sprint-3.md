@@ -62,12 +62,10 @@ integration should hold once the backend security issue is fixed; a live re-run 
   - [x] `PRICE_WITHOUT_EXCHANGE_NOT_HIGHER` warning rendered inline.
   - [ ] **Contract-blocked extras:** custom `availableUntil` picker (contract allows an optional deadline; product decision pending — see `docs/backend-and-user-inputs.md`).
 
-## FE-S3-T04…T08 — Order flow (submission, tracking, vendor orders, fallback stepper, 4-digit code, reviews) — status: `contract-blocked`
+## FE-S3-T04…T08 — Order flow — status: `done` via Sprint 4 (see `docs/sprints/sprint-4.md`)
 
-`contracts/main.yaml` defines **no order lifecycle endpoints** (no submit, no status transitions,
-no vendor confirm/refuse, no delivery-code exchange, no reviews). Nothing to build against
-without inventing a contract. Unblocked the moment the backend ships the order endpoints;
-the models needed are listed in `docs/backend-and-user-inputs.md`.
+Contract-blocked at Sprint 3 close (no order endpoints). The contract update shipped the whole
+lifecycle and the order flow was built and verified in Sprint 4.
 
 ## FE-S3-T09 — Web Push (order accepted / arriving) — status: `contract-blocked` + hardware-pending
 

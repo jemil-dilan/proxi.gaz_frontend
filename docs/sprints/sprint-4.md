@@ -6,8 +6,9 @@ work that was contract-blocked in Sprint 3 (FE-S3-T04…T08) became unblocked, s
 forward. Commit footers use `FE-S4-T01` for order submission and reopen `FE-S2-T02` for the map
 pins. The master plan's robustness tasks will be renumbered when the order lifecycle ships.
 
-**Status: `done` (partial)** — the contract still has no order *tracking*, no vendor order
-dashboard, no handover code, no reviews and no push endpoints; those remain blocked.
+**Status: `done` (except reviews + push, still contract-blocked)** — the second contract update
+shipped the rest of the order lifecycle (`GET /orders/{publicRef}` with `X-Tracking-Token`,
+cancel, reception, `GET /vendor/orders`, accept, start, handover); FE-S4-T03/T04 below cover it.
 
 Verified in headless Chrome (CDP, 390×844 mobile viewport) against the Vite dev server on
 `http://localhost:5174` (client) and `:5175` (vendor). The backend still answers 401 on all API
@@ -33,9 +34,34 @@ routes, so verification again ran against contract-shaped CDP mocks (`/tmp/pg-cd
   - [x] Phone (`type=tel`, E.164 placeholder, ≤32 chars) and landmark (delivery only, 3–200 chars) validated by the browser + surfaced from server field errors.
   - [x] 409 with `currentQuote`: sheet updates the price display, shows a "price changed" notice, resubmit uses the fresh total — verified on the wire.
   - [x] 409 without `currentQuote` (e.g. max 2 active orders), 404 (offer gone) and network errors get human inline copy.
-  - [x] 201: success screen with the public reference in large type; one-time `trackingToken` persisted locally for the future tracking endpoint (server stores only its hash).
+  - [x] 201: success screen with the public reference in large type; one-time `trackingToken` persisted locally for the tracking endpoint (server stores only its hash).
   - [x] Success state is reachable, token saved, and the sheet resets on close.
-  - [ ] **Contract-blocked:** order tracking screen (no `GET` endpoint using the tracking token yet), vendor order dashboard, status transitions, 4-digit handover code, reviews.
+
+## FE-S4-T03 — Order tracking screen (client) — status: `done`
+
+- **Goal:** follow the order from the one-time token; cancel while possible; confirm reception.
+- **Skills:** `mobile-native` (5 s poll, no-store respected), `impeccable` (stepper, terminal states).
+- **Acceptance criteria:**
+  - [x] `GET /orders/{publicRef}` with `X-Tracking-Token` (header support added to `ApiClient.request`); polls every 5 s; retry disabled.
+  - [x] Stepper `EN_ATTENTE → CONFIRMEE → EN_COURS → LIVREE → LIVREE_VERIFIEE` with reached/current/future styles; terminal states (`ANNULEE`, `EXPIREE`, `ECHOUEE`) render a closed state.
+  - [x] Cancel while `EN_ATTENTE`/`CONFIRMEE` — 204 asserted, screen re-polls to `ANNULEE`.
+  - [x] "Confirmer la réception" only from `LIVREE`; 409 stale-state conflicts surface human copy from the problem `detail`.
+  - [x] Reachable from the header ("Ma commande") and directly after a successful order; empty state when this device never ordered.
+  - [x] No tracking-token leak: the token rides in a header, never a query param.
+
+## FE-S4-T04 — Vendor orders board + handover code — status: `done`
+
+- **Goal:** vendor sees incoming/confirmed orders and drives accept → start → handover.
+- **Skills:** `emil-design-eng` (status pills, disabled states), `mobile-native` (numeric code input, tap targets).
+- **Acceptance criteria:**
+  - [x] `GET /vendor/orders` polled every 5 s (page 0, size 20); rows show `publicRef`, status pill, offer + size, total, delivery landmark or pickup tag, proposal expiry time.
+  - [x] Accept visible only in `EN_ATTENTE`, Start only in `CONFIRMEE`; 409 stale-state toasts and refreshes the list (`vendor.errorTransition`).
+  - [x] 4-digit handover input (`inputMode=numeric`, digits-only, length 4) in `EN_COURS`.
+  - [x] Wrong code (`PROXIGAZ-409-016`): retry copy, field cleared; lock (`PROXIGAZ-409-015`): support message; correct code → `204`, board re-polls to `LIVREE`. All three verified via CDP (`/tmp/pg-cdp-scratch/cdp-vendor-s4.mjs`, `s4-vendor-*.png`).
+
+## FE-S4-T05 — Reviews — status: `contract-blocked`
+
+No review endpoint in `contracts/main.yaml` yet.
 
 ## FE-S4-T02 (reopens FE-S2-T02) — Vendor map pins — status: `done`
 
@@ -46,6 +72,12 @@ routes, so verification again ran against contract-shaped CDP mocks (`/tmp/pg-cd
   - [x] Vendors without coordinates simply stay in the cards (coordinates are optional in the contract).
   - [x] The "no pins" honesty note only renders when zero vendors have coordinates — verified both ways.
   - [x] Pin styling is charter-consistent (anthracite teardrop, white ring, CSS only, no per-frame animation).
+
+**Final verification:** `cdp-client-s4.mjs` (pins, order submission, 409 retry, success, tracking
+stepper, cancel) and `cdp-vendor-s4.mjs` (board, accept, start, wrong/correct handover code) —
+all assertions pass. `npm run verify` green (i18n 270 keys).
+
+---
 
 ## Defect found and fixed during verification
 
