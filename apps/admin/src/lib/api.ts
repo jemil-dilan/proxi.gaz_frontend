@@ -1,10 +1,10 @@
 import { ApiClient } from '@proxigaz/api';
 
 export const api = new ApiClient({
-  // Dev defaults to the Vite proxy path (same origin, no CORS); production
-  // and any explicit override use the API host directly.
+  // Same-origin /pg-api everywhere: the Vite proxy in dev, the Vercel edge
+  // rewrite in production. No CORS preflight either way.
   baseUrl:
-    import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '/pg-api' : 'http://localhost:8080'),
+    import.meta.env.VITE_API_BASE_URL ?? '/pg-api',
   onAuthExpired: (realm) => {
     if (realm === 'admin') clearAdminToken();
   },

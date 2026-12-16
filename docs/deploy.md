@@ -24,8 +24,17 @@ the build and the SPA rewrites.
 3. Settings → Environment Variables:
 
    ```
-   VITE_API_BASE_URL = https://<your-render-staging-api>.onrender.com
+   VITE_API_BASE_URL = /pg-api
    ```
+
+   **Important:** the apps call the API through the same-origin `/pg-api`
+   path, which the root `vercel.json` rewrites to
+   `https://proxi-gaz-main.onrender.com` at the edge — so the browser never
+   issues a CORS preflight and no backend CORS change is needed for the web
+   apps. If you previously set `VITE_API_BASE_URL` to the Render URL
+   directly, **change it to `/pg-api`** (or delete it) and redeploy — a
+   direct URL hits the CORS wall again. The default is already `/pg-api`
+   even without the variable.
 
 4. Deploy. Check `<project>.vercel.app/vendor/` and `/admin/` render.
 
@@ -33,17 +42,12 @@ If you prefer three separate domains later, per-app `vercel.json` files exist
 under `apps/*/` for that layout — see the git history for the two-project
 variant of this guide.
 
-## CORS — required on the Render backend
+## CORS — no longer needed for the web apps
 
-Allow the single origin (plus PR-preview origins
-`https://<project>-git-*.vercel.app` if you enable preview deployments):
-
-- `https://<project>.vercel.app`
-
-Methods `GET, POST, PUT, PATCH, OPTIONS`; headers
-`Authorization, Content-Type, X-Tracking-Token`. Without this every request
-fails the preflight and the apps show network errors — the same issue already
-seen locally (`docs/backend-and-user-inputs.md` §1).
+Since the apps call the API through the same-origin `/pg-api` edge proxy, the
+browser never sends a cross-origin request and CORS is irrelevant for the
+three PWAs. The backend still needs CORS (or mobile/native consumers will)
+for any non-same-origin client later.
 
 ## Verify after deploy
 

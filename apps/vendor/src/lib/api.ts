@@ -1,14 +1,14 @@
 import { ApiClient } from '@proxigaz/api';
 
 /**
- * Vendor API client. Dev traffic goes through the Vite proxy (same origin)
- * because the live backend rejects CORS preflight from localhost; production
- * talks to the API host directly. The opaque session token rides on every
+ * Vendor API client. All traffic goes through the same-origin /pg-api path —
+ * the Vite proxy in dev, the Vercel edge rewrite in production — so CORS
+ * preflight never blocks a call. The opaque session token rides on every
  * call via the 'vendor' realm.
  */
 export const api = new ApiClient({
   baseUrl:
-    import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '/pg-api' : 'http://localhost:8080'),
+    import.meta.env.VITE_API_BASE_URL ?? '/pg-api',
 });
 
 const SESSION_KEY = 'proxigaz.vendor.sessionToken';
