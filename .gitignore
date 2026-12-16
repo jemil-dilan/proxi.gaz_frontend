@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-ssr/
+dist-combined/
 *.local
 .env
 .env.*
@@ -9,3 +10,4 @@ dist-ssr/
 coverage/
 *.tsbuildinfo
 .DS_Store
+.idea

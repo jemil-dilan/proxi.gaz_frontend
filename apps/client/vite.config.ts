@@ -3,7 +3,14 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Base path for combined single-domain deploys: client '/', vendor '/vendor/',
+// admin '/admin/' (set by scripts/build-combined.mjs via VITE_BASE).
+const base = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+  ?.VITE_BASE ?? '/';
+
 export default defineConfig({
+  // Base path for combined single-domain deploys (client '/', vendor '/vendor/', admin '/admin/').
+  base,
   plugins: [
     react(),
     tailwindcss(),
@@ -18,12 +25,13 @@ export default defineConfig({
         theme_color: '#0B5D3B',
         background_color: '#F7F7F1',
         display: 'standalone',
-        start_url: '/',
+        start_url: base,
+        scope: base,
         icons: [
-          { src: '/favicons/proxigaz_favicon_192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/favicons/proxigaz_favicon_512.png', sizes: '512x512', type: 'image/png' },
+          { src: `${base}favicons/proxigaz_favicon_192.png`, sizes: '192x192', type: 'image/png' },
+          { src: `${base}favicons/proxigaz_favicon_512.png`, sizes: '512x512', type: 'image/png' },
           {
-            src: '/proxigaz_app_icon_1024.png',
+            src: `${base}proxigaz_app_icon_1024.png`,
             sizes: '1024x1024',
             type: 'image/png',
             purpose: 'any',
